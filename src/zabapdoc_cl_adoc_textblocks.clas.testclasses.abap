@@ -13,28 +13,75 @@ ENDCLASS.
 
 CLASS ltcl_blocks IMPLEMENTATION.
   METHOD valid_version.
-    DATA(v) = VALUE zabapdoc_cl_adoc_textblocks=>ty_versions(
-      ( language = `EN` approved = abap_true revision = 1 )
-      ( language = `DE` approved = abap_true revision = 2 valid_to = `20260101` )
-      ( language = `DE` approved = abap_false revision = 3 ) ).
-    DATA(a) = zabapdoc_cl_adoc_textblocks=>resolve( versions = v language = `de` on_date = `20260101` ).
-    DATA(b) = zabapdoc_cl_adoc_textblocks=>resolve( versions = v language = `de` on_date = `20260102` ).
+    DATA temp1 TYPE zabapdoc_cl_adoc_textblocks=>ty_versions.
+    DATA temp2 LIKE LINE OF temp1.
+    DATA v LIKE temp1.
+    DATA a TYPE zabapdoc_cl_adoc_textblocks=>ty_version.
+    DATA b TYPE zabapdoc_cl_adoc_textblocks=>ty_version.
+    CLEAR temp1.
+    CLEAR temp2.
+    temp2-language = `EN`.
+    temp2-approved = abap_true.
+    temp2-revision = 1.
+    INSERT temp2 INTO TABLE temp1.
+    CLEAR temp2.
+    temp2-language = `DE`.
+    temp2-approved = abap_true.
+    temp2-revision = 2.
+    temp2-valid_to = `20260101`.
+    INSERT temp2 INTO TABLE temp1.
+    CLEAR temp2.
+    temp2-language = `DE`.
+    temp2-approved = abap_false.
+    temp2-revision = 3.
+    INSERT temp2 INTO TABLE temp1.
+    v = temp1.
+    a = zabapdoc_cl_adoc_textblocks=>resolve( versions = v language = `de` on_date = `20260101` ).
+    b = zabapdoc_cl_adoc_textblocks=>resolve( versions = v language = `de` on_date = `20260102` ).
     cl_abap_unit_assert=>assert_equals( act = a-revision exp = 2 ).
     cl_abap_unit_assert=>assert_equals( act = b-revision exp = 1 ).
   ENDMETHOD.
   METHOD escape_once.
-    DATA(block) = zabapdoc_cl_adoc_textblocks=>create( )->add( `&Name& / &NAME&`
+    DATA block TYPE REF TO zabapdoc_cl_adoc_textblocks.
+    block = zabapdoc_cl_adoc_textblocks=>create( )->add( `&Name& / &NAME&`
       )->set( name = `name` value = `old` )->set( name = `NAME` value = `<x>&ID&` ).
     cl_abap_unit_assert=>assert_equals( act = block->to_html( )
       exp = `<p>&lt;x&gt;&amp;ID&amp; / &lt;x&gt;&amp;ID&amp;</p>` ).
   ENDMETHOD.
 
   METHOD itf.
-    DATA(block) = zabapdoc_cl_adoc_textblocks=>from_itf( VALUE #(
-      ( tdformat = '*' tdline = `Dear` ) ( tdline = `&WHO&` )
-      ( tdformat = '=' tdline = `,` ) ( tdformat = '/*' tdline = `private` )
-      ( tdformat = '/' tdline = `Welcome` ) ( tdformat = 'LI' tdline = `One` )
-      ( tdformat = 'LI' tdline = `Two` ) ) ).
+    DATA temp3 TYPE zabapdoc_cl_adoc_textblocks=>ty_lines.
+    DATA temp4 LIKE LINE OF temp3.
+    DATA block TYPE REF TO zabapdoc_cl_adoc_textblocks.
+    CLEAR temp3.
+    CLEAR temp4.
+    temp4-tdformat = '*'.
+    temp4-tdline = `Dear`.
+    INSERT temp4 INTO TABLE temp3.
+    CLEAR temp4.
+    temp4-tdline = `&WHO&`.
+    INSERT temp4 INTO TABLE temp3.
+    CLEAR temp4.
+    temp4-tdformat = '='.
+    temp4-tdline = `,`.
+    INSERT temp4 INTO TABLE temp3.
+    CLEAR temp4.
+    temp4-tdformat = '/*'.
+    temp4-tdline = `private`.
+    INSERT temp4 INTO TABLE temp3.
+    CLEAR temp4.
+    temp4-tdformat = '/'.
+    temp4-tdline = `Welcome`.
+    INSERT temp4 INTO TABLE temp3.
+    CLEAR temp4.
+    temp4-tdformat = 'LI'.
+    temp4-tdline = `One`.
+    INSERT temp4 INTO TABLE temp3.
+    CLEAR temp4.
+    temp4-tdformat = 'LI'.
+    temp4-tdline = `Two`.
+    INSERT temp4 INTO TABLE temp3.
+    block = zabapdoc_cl_adoc_textblocks=>from_itf( temp3 ).
     block->set( name = `who` value = `Ada` ).
     cl_abap_unit_assert=>assert_equals( act = block->to_html( )
       exp = `<p>Dear Ada,<br>Welcome</p><ul><li>One</li><li>Two</li></ul>` ).
@@ -42,17 +89,24 @@ CLASS ltcl_blocks IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD missing.
+        DATA error TYPE REF TO zabapdoc_cx_adoc_textblocks.
     TRY.
         zabapdoc_cl_adoc_textblocks=>create( )->add( `&MISSING&` )->to_text( ).
         cl_abap_unit_assert=>fail( ).
-      CATCH zabapdoc_cx_adoc_textblocks INTO DATA(error).
+      CATCH zabapdoc_cx_adoc_textblocks INTO error.
         cl_abap_unit_assert=>assert_equals( act = error->detail exp = `Missing value for &MISSING&` ).
     ENDTRY.
   ENDMETHOD.
 
   METHOD commands.
+        DATA temp5 TYPE zabapdoc_cl_adoc_textblocks=>ty_lines.
+        DATA temp6 LIKE LINE OF temp5.
     TRY.
-        zabapdoc_cl_adoc_textblocks=>from_itf( VALUE #( ( tdformat = '/:' tdline = `INCLUDE X` ) ) ).
+        CLEAR temp5.
+        temp6-tdformat = '/:'.
+        temp6-tdline = `INCLUDE X`.
+        INSERT temp6 INTO TABLE temp5.
+        zabapdoc_cl_adoc_textblocks=>from_itf( temp5 ).
         cl_abap_unit_assert=>fail( ).
       CATCH zabapdoc_cx_adoc_textblocks.
         RETURN.
@@ -60,12 +114,26 @@ CLASS ltcl_blocks IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD formats.
-    DATA(block) = zabapdoc_cl_adoc_textblocks=>create( )->add( text = `Order &NO&` style = `B`
+    DATA block TYPE REF TO zabapdoc_cl_adoc_textblocks.
+    DATA lines_out TYPE zabapdoc_cl_adoc_textblocks=>ty_lines.
+    FIELD-SYMBOLS <temp7> LIKE LINE OF lines_out.
+    DATA temp8 LIKE sy-tabix.
+    DATA temp9 TYPE string_table.
+    block = zabapdoc_cl_adoc_textblocks=>create( )->add( text = `Order &NO&` style = `B`
       )->set( name = `NO` value = `4711` ).
-    DATA(lines_out) = block->document_lines( ).
-    cl_abap_unit_assert=>assert_equals( act = lines_out[ 1 ]-tdline exp = `<b>Order 4711</b>` ).
+    lines_out = block->document_lines( ).
+    temp8 = sy-tabix.
+    READ TABLE lines_out INDEX 1 ASSIGNING <temp7>.
+    sy-tabix = temp8.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( act = <temp7>-tdline exp = `<b>Order 4711</b>` ).
     block->add_if( enabled = abap_false text = `&SKIP&` )->add_if( enabled = abap_true text = `&no& &city&` ).
-    cl_abap_unit_assert=>assert_equals( act = block->placeholders( ) exp = VALUE string_table( ( `CITY` ) ( `NO` ) ) ).
+    CLEAR temp9.
+    INSERT `CITY` INTO TABLE temp9.
+    INSERT `NO` INTO TABLE temp9.
+    cl_abap_unit_assert=>assert_equals( act = block->placeholders( ) exp = temp9 ).
   ENDMETHOD.
 
   METHOD literal_markup.
@@ -79,17 +147,21 @@ CLASS ltcl_blocks IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD reuse_template.
-    DATA(first) = zabapdoc_cl_adoc_textblocks=>create( )->add( `&NAME&`
+    DATA first TYPE REF TO zabapdoc_cl_adoc_textblocks.
+    DATA second TYPE REF TO zabapdoc_cl_adoc_textblocks.
+    first = zabapdoc_cl_adoc_textblocks=>create( )->add( `&NAME&`
       )->set( name = `NAME` value = `First` ).
-    DATA(second) = zabapdoc_cl_adoc_textblocks=>from_itf( first->template( ) ).
+    second = zabapdoc_cl_adoc_textblocks=>from_itf( first->template( ) ).
     second->set( name = `NAME` value = `Second` ).
     cl_abap_unit_assert=>assert_equals( act = second->to_text( ) exp = `Second` ).
     cl_abap_unit_assert=>assert_equals( act = first->to_text( ) exp = `First` ).
   ENDMETHOD.
 
   METHOD composition.
-    DATA(child) = zabapdoc_cl_adoc_textblocks=>create( )->add( `&ID&` ).
-    DATA(parent) = zabapdoc_cl_adoc_textblocks=>create( )->add( text = `A & B` style = `H1`
+    DATA child TYPE REF TO zabapdoc_cl_adoc_textblocks.
+    DATA parent TYPE REF TO zabapdoc_cl_adoc_textblocks.
+    child = zabapdoc_cl_adoc_textblocks=>create( )->add( `&ID&` ).
+    parent = zabapdoc_cl_adoc_textblocks=>create( )->add( text = `A & B` style = `H1`
       )->include_block( child )->set( name = `ID` value = `7` ).
     child->add( `late` ).
     cl_abap_unit_assert=>assert_equals( act = parent->to_html( ) exp = `<h1>A &amp; B</h1><p>7</p>` ).
@@ -102,14 +174,79 @@ CLASS ltcl_nested DEFINITION FINAL FOR TESTING DURATION SHORT RISK LEVEL HARMLES
 ENDCLASS.
 CLASS ltcl_nested IMPLEMENTATION.
   METHOD nested.
-    DATA(blocks) = VALUE zabapdoc_cl_adoc_textblocks=>ty_collection(
-      ( name = `A` versions = VALUE #( ( language = `EN` approved = abap_true content = VALUE #( ( tdformat = `IN` tdline = `B` ) ) ) ) )
-      ( name = `B` versions = VALUE #( ( language = `DE` approved = abap_true content = VALUE #( ( tdformat = `P` tdline = `Hallo` ) ) ) ) ) ).
-    DATA(r) = zabapdoc_cl_adoc_textblocks=>expand_collection( blocks = blocks root = `A` language = `DE` on_date = '20270101' ).
+    DATA temp11 TYPE zabapdoc_cl_adoc_textblocks=>ty_collection.
+    DATA temp12 LIKE LINE OF temp11.
+    DATA temp1 TYPE zabapdoc_cl_adoc_textblocks=>ty_versions.
+    DATA temp2 LIKE LINE OF temp1.
+    DATA temp5 TYPE zabapdoc_cl_adoc_textblocks=>ty_lines.
+    DATA temp7 LIKE LINE OF temp5.
+    DATA temp3 TYPE zabapdoc_cl_adoc_textblocks=>ty_versions.
+    DATA temp4 LIKE LINE OF temp3.
+    DATA temp8 TYPE zabapdoc_cl_adoc_textblocks=>ty_lines.
+    DATA temp9 LIKE LINE OF temp8.
+    DATA blocks LIKE temp11.
+    DATA r TYPE zabapdoc_cl_adoc_textblocks=>ty_expansion.
+    FIELD-SYMBOLS <temp13> LIKE LINE OF r-content.
+    DATA temp14 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp15> LIKE LINE OF blocks.
+    DATA temp16 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp5> LIKE LINE OF <temp15>-versions.
+    DATA temp6 LIKE sy-tabix.
+    DATA temp10 TYPE zabapdoc_cl_adoc_textblocks=>ty_lines.
+    DATA temp13 LIKE LINE OF temp10.
+    CLEAR temp11.
+    temp12-name = `A`.
+    CLEAR temp1.
+    temp2-language = `EN`.
+    temp2-approved = abap_true.
+    CLEAR temp5.
+    temp7-tdformat = `IN`.
+    temp7-tdline = `B`.
+    INSERT temp7 INTO TABLE temp5.
+    temp2-content = temp5.
+    INSERT temp2 INTO TABLE temp1.
+    temp12-versions = temp1.
+    INSERT temp12 INTO TABLE temp11.
+    temp12-name = `B`.
+    CLEAR temp3.
+    temp4-language = `DE`.
+    temp4-approved = abap_true.
+    CLEAR temp8.
+    temp9-tdformat = `P`.
+    temp9-tdline = `Hallo`.
+    INSERT temp9 INTO TABLE temp8.
+    temp4-content = temp8.
+    INSERT temp4 INTO TABLE temp3.
+    temp12-versions = temp3.
+    INSERT temp12 INTO TABLE temp11.
+    blocks = temp11.
+    r = zabapdoc_cl_adoc_textblocks=>expand_collection( blocks = blocks root = `A` language = `DE` on_date = '20270101' ).
     cl_abap_unit_assert=>assert_initial( r-error ).
-    cl_abap_unit_assert=>assert_equals( act = r-content[ 1 ]-tdline exp = `Hallo` ).
+    temp14 = sy-tabix.
+    READ TABLE r-content INDEX 1 ASSIGNING <temp13>.
+    sy-tabix = temp14.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( act = <temp13>-tdline exp = `Hallo` ).
     cl_abap_unit_assert=>assert_equals( act = lines( r-dependencies ) exp = 2 ).
-    blocks[ name = `B` ]-versions[ 1 ]-content = VALUE #( ( tdformat = `IN` tdline = `A` ) ).
+    temp16 = sy-tabix.
+    READ TABLE blocks WITH KEY name = `B` ASSIGNING <temp15>.
+    sy-tabix = temp16.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    temp6 = sy-tabix.
+    READ TABLE <temp15>-versions INDEX 1 ASSIGNING <temp5>.
+    sy-tabix = temp6.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    CLEAR temp10.
+    temp13-tdformat = `IN`.
+    temp13-tdline = `A`.
+    INSERT temp13 INTO TABLE temp10.
+    <temp5>-content = temp10.
     r = zabapdoc_cl_adoc_textblocks=>expand_collection( blocks = blocks root = `A` language = `DE` on_date = '20270101' ).
     cl_abap_unit_assert=>assert_not_initial( r-error ).
     cl_abap_unit_assert=>assert_initial( r-content ).
