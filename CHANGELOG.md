@@ -1,3 +1,7 @@
 # 0.1.0
 
+## 0.2.0
+
+Resolve approved translations by validity date, revision and fallback language.
+
 First public core for reusable paragraphs, HTML, ITF import, conditional text and placeholder catalogs. The development branch previously linked PDF and Word directly. Use the optional render adapters and the separate SO10 reader as shown in the README. Application code should use the public textblocks class. Versioned downloads use v0.1.0 and v0.1.0-702.

@@ -83,3 +83,5 @@ own storage, language selection or versioning. Restore with from_itf.
 ## Composition and validation
 
 Use `add_if( enabled = lv_flag text = lv_paragraph )` for an optional paragraph. Use `placeholders( )` to compare sorted, distinct names between translations. The output of `template( )` contains no bound values. The editor tests the optional document adapters. Database access and actual SAP activation remain unverified.
+
+Use `resolve` with one block’s versions and an explicit date. The highest approved revision within the inclusive validity period wins. A missing language falls back to EN by default. An initial result means no match. Supply authorization and persistence in the caller.
