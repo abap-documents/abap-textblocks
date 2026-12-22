@@ -1,0 +1,255 @@
+"! Reusable paragraphs. Templates are trusted, replacement values are data.
+CLASS zabapdoc_cl_adoc_textblocks DEFINITION PUBLIC FINAL CREATE PRIVATE.
+  PUBLIC SECTION.
+    TYPES:
+      BEGIN OF ty_line,
+        tdformat TYPE c LENGTH 2,
+        tdline   TYPE string,
+      END OF ty_line,
+      ty_lines TYPE STANDARD TABLE OF ty_line WITH EMPTY KEY.
+
+    CLASS-METHODS create
+      RETURNING VALUE(result) TYPE REF TO zabapdoc_cl_adoc_textblocks.
+    CLASS-METHODS from_itf
+      IMPORTING lines TYPE ty_lines
+      RETURNING VALUE(result) TYPE REF TO zabapdoc_cl_adoc_textblocks.
+    METHODS add
+      IMPORTING text TYPE string style TYPE string DEFAULT `P`
+      RETURNING VALUE(result) TYPE REF TO zabapdoc_cl_adoc_textblocks.
+    "! Snapshot the template paragraphs. Substitutions belong to the parent.
+    METHODS include_block
+      IMPORTING block TYPE REF TO zabapdoc_cl_adoc_textblocks
+      RETURNING VALUE(result) TYPE REF TO zabapdoc_cl_adoc_textblocks.
+    METHODS set
+      IMPORTING name TYPE string value TYPE string
+      RETURNING VALUE(result) TYPE REF TO zabapdoc_cl_adoc_textblocks.
+    "! Export the template without its runtime values for storage or reuse.
+    METHODS template RETURNING VALUE(result) TYPE ty_lines.
+    METHODS to_text RETURNING VALUE(result) TYPE string.
+    METHODS to_html RETURNING VALUE(result) TYPE string.
+    METHODS document_lines RETURNING VALUE(result) TYPE ty_lines.
+    METHODS placeholders RETURNING VALUE(result) TYPE string_table.
+    METHODS add_if IMPORTING enabled TYPE abap_bool text TYPE string style TYPE string DEFAULT `P`
+      RETURNING VALUE(result) TYPE REF TO zabapdoc_cl_adoc_textblocks.
+
+  PRIVATE SECTION.
+    TYPES:
+      BEGIN OF ty_paragraph,
+        style TYPE string,
+        text  TYPE string,
+      END OF ty_paragraph,
+      BEGIN OF ty_value,
+        name TYPE string,
+        val  TYPE string,
+      END OF ty_value.
+    DATA paragraphs TYPE STANDARD TABLE OF ty_paragraph WITH EMPTY KEY.
+    DATA bindings TYPE HASHED TABLE OF ty_value WITH UNIQUE KEY name.
+    METHODS expand IMPORTING text TYPE string RETURNING VALUE(result) TYPE string.
+    METHODS markup IMPORTING paragraph TYPE ty_paragraph html TYPE abap_bool
+                   RETURNING VALUE(result) TYPE string.
+ENDCLASS.
+
+CLASS zabapdoc_cl_adoc_textblocks IMPLEMENTATION.
+  METHOD create.
+    result = NEW #( ).
+  ENDMETHOD.
+
+  METHOD add.
+    DATA(kind) = to_upper( style ).
+    CASE kind.
+      WHEN `P` OR `H1` OR `B` OR `I` OR `U` OR `LI`.
+        INSERT VALUE #( style = kind text = text ) INTO TABLE paragraphs.
+      WHEN OTHERS.
+        RAISE EXCEPTION TYPE zabapdoc_cx_adoc_textblocks
+          EXPORTING detail = |Unknown paragraph style { style }|.
+    ENDCASE.
+    result = me.
+  ENDMETHOD.
+
+  METHOD include_block.
+    DATA(snapshot) = block->paragraphs.
+    INSERT LINES OF snapshot INTO TABLE paragraphs.
+    result = me.
+  ENDMETHOD.
+
+  METHOD set.
+    DATA(key) = to_upper( name ).
+    IF key IS INITIAL OR key CN `ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-`.
+      RAISE EXCEPTION TYPE zabapdoc_cx_adoc_textblocks
+        EXPORTING detail = |Invalid placeholder name { name }|.
+    ENDIF.
+    MODIFY TABLE bindings FROM VALUE ty_value( name = key val = value ).
+    IF sy-subrc <> 0.
+      INSERT VALUE #( name = key val = value ) INTO TABLE bindings.
+    ENDIF.
+    result = me.
+  ENDMETHOD.
+
+  METHOD add_if.
+    IF enabled = abap_true.
+      add( text = text style = style ).
+    ENDIF.
+    result = me.
+  ENDMETHOD.
+
+  METHOD placeholders.
+    LOOP AT paragraphs INTO DATA(p).
+      DATA(offset) = 0.
+      WHILE offset < strlen( p-text ).
+        DATA(first) = find( val = p-text sub = `&` off = offset ).
+        IF first < 0.
+          EXIT.
+        ENDIF.
+        offset = first + 1.
+        DATA(last) = find( val = p-text sub = `&` off = offset ).
+        IF last <= offset.
+          CONTINUE.
+        ENDIF.
+        DATA(key) = to_upper( substring( val = p-text off = offset len = last - offset ) ).
+        IF key CO `ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-`.
+          INSERT key INTO TABLE result.
+          offset = last + 1.
+        ENDIF.
+      ENDWHILE.
+    ENDLOOP.
+    SORT result.
+    DELETE ADJACENT DUPLICATES FROM result.
+  ENDMETHOD.
+
+  METHOD document_lines.
+    LOOP AT paragraphs INTO DATA(p).
+      INSERT VALUE #( tdformat = p-style tdline = markup( paragraph = p html = abap_false ) ) INTO TABLE result.
+    ENDLOOP.
+  ENDMETHOD.
+
+  METHOD expand.
+    " Only scan the original template. A value may itself contain &NAME&.
+    DATA(offset) = 0.
+    WHILE offset < strlen( text ).
+      DATA(first) = find( val = text sub = `&` off = offset ).
+      IF first < 0.
+        result = result && substring( val = text off = offset ).
+        EXIT.
+      ENDIF.
+      result = result && substring( val = text off = offset len = first - offset ).
+      offset = first + 1.
+      DATA(last) = find( val = text sub = `&` off = offset ).
+      IF last <= offset.
+        result = result && `&`.
+        CONTINUE.
+      ENDIF.
+      DATA(key) = to_upper( substring( val = text off = offset len = last - offset ) ).
+      IF key CN `ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-`.
+        result = result && `&`.
+        CONTINUE.
+      ENDIF.
+      ASSIGN bindings[ name = key ] TO FIELD-SYMBOL(<binding>).
+      IF sy-subrc <> 0.
+        RAISE EXCEPTION TYPE zabapdoc_cx_adoc_textblocks
+          EXPORTING detail = |Missing value for &{ key }&|.
+      ENDIF.
+      result = result && <binding>-val.
+      offset = last + 1.
+    ENDWHILE.
+  ENDMETHOD.
+
+  METHOD from_itf.
+    result = create( ).
+    LOOP AT lines INTO DATA(line).
+      CASE line-tdformat.
+        WHEN '/*'.
+          CONTINUE.
+        WHEN '/:'.
+          RAISE EXCEPTION TYPE zabapdoc_cx_adoc_textblocks
+            EXPORTING detail = `SAPscript commands are not supported`.
+        WHEN space OR '=' OR '/=' OR '/'.
+          DATA(idx) = lines( result->paragraphs ).
+          IF idx = 0.
+            result->add( line-tdline ).
+            CONTINUE.
+          ENDIF.
+          ASSIGN result->paragraphs[ idx ] TO FIELD-SYMBOL(<p>).
+          DATA(separator) = COND string( WHEN line-tdformat = '/' OR line-tdformat = '/=' THEN |\n|
+                                          WHEN line-tdformat = '=' THEN ``
+                                          ELSE ` ` ).
+          <p>-text = <p>-text && separator && line-tdline.
+        WHEN '*' OR 'AS'.
+          result->add( line-tdline ).
+        WHEN OTHERS.
+          result->add( text = line-tdline style = CONV string( line-tdformat ) ).
+      ENDCASE.
+    ENDLOOP.
+  ENDMETHOD.
+
+  METHOD template.
+    LOOP AT paragraphs INTO DATA(p).
+      INSERT VALUE #( tdformat = p-style tdline = p-text ) INTO TABLE result.
+    ENDLOOP.
+  ENDMETHOD.
+
+  METHOD to_text.
+    LOOP AT paragraphs INTO DATA(p).
+      IF sy-tabix > 1.
+        result = result && |\n|.
+      ENDIF.
+      IF p-style = `LI`.
+        result = result && `- `.
+      ENDIF.
+      result = result && expand( p-text ).
+    ENDLOOP.
+  ENDMETHOD.
+
+  METHOD markup.
+    result = expand( paragraph-text ).
+    IF html = abap_true.
+      result = replace( val = result sub = `&` with = `&amp;` occ = 0 ).
+      result = replace( val = result sub = `<` with = `&lt;` occ = 0 ).
+      result = replace( val = result sub = `>` with = `&gt;` occ = 0 ).
+      result = replace( val = result sub = |\n| with = `<br>` occ = 0 ).
+    ELSEIF result CS `<`.
+      " Both document writers interpret inline markup. Never allow a
+      " replacement value to become a formatting command.
+      IF result CS `>`.
+        RAISE EXCEPTION TYPE zabapdoc_cx_adoc_textblocks
+          EXPORTING detail = `Inline document markup is not allowed in text`.
+      ENDIF.
+    ENDIF.
+    CASE paragraph-style.
+      WHEN `B` OR `I` OR `U`.
+        DATA(tag) = to_lower( paragraph-style ).
+        result = |<{ tag }>{ result }</{ tag }>|.
+      WHEN `LI`.
+        IF html = abap_false.
+          result = `- ` && result.
+        ENDIF.
+    ENDCASE.
+  ENDMETHOD.
+
+  METHOD to_html.
+    DATA(in_list) = abap_false.
+    LOOP AT paragraphs INTO DATA(p).
+      DATA(body) = markup( paragraph = p html = abap_true ).
+      IF in_list = abap_true AND p-style <> `LI`.
+        result = result && `</ul>`.
+        in_list = abap_false.
+      ENDIF.
+      CASE p-style.
+        WHEN `H1`.
+          result = result && |<h1>{ body }</h1>|.
+        WHEN `LI`.
+          IF in_list = abap_false.
+            result = result && `<ul>`.
+            in_list = abap_true.
+          ENDIF.
+          result = result && |<li>{ body }</li>|.
+        WHEN OTHERS.
+          result = result && |<p>{ body }</p>|.
+      ENDCASE.
+    ENDLOOP.
+    IF in_list = abap_true.
+      result = result && `</ul>`.
+    ENDIF.
+  ENDMETHOD.
+
+
+ENDCLASS.
