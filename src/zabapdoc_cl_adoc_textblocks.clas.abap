@@ -1,6 +1,8 @@
 "! Reusable paragraphs. Templates are trusted, replacement values are data.
 CLASS zabapdoc_cl_adoc_textblocks DEFINITION PUBLIC FINAL CREATE PRIVATE.
   PUBLIC SECTION.
+
+
     TYPES:
       BEGIN OF ty_line,
         tdformat TYPE c LENGTH 2,
@@ -17,6 +19,19 @@ CLASS zabapdoc_cl_adoc_textblocks DEFINITION PUBLIC FINAL CREATE PRIVATE.
              content TYPE ty_lines,
            END OF ty_version,
            ty_versions TYPE STANDARD TABLE OF ty_version WITH EMPTY KEY.
+    TYPES: BEGIN OF ty_named,
+             name TYPE string,
+             versions TYPE ty_versions,
+           END OF ty_named,
+           ty_collection TYPE SORTED TABLE OF ty_named WITH UNIQUE KEY name,
+           BEGIN OF ty_expansion,
+             content TYPE ty_lines,
+             dependencies TYPE string_table,
+             error TYPE string,
+           END OF ty_expansion.
+    "! Resolve include rows with format IN. Nested content inherits the requested locale.
+    CLASS-METHODS expand_collection IMPORTING blocks TYPE ty_collection root TYPE string language TYPE string
+      on_date TYPE d fallback TYPE string DEFAULT `EN` RETURNING VALUE(result) TYPE ty_expansion.
     CLASS-METHODS resolve IMPORTING versions TYPE ty_versions language TYPE string on_date TYPE d fallback TYPE string DEFAULT `EN`
       RETURNING VALUE(result) TYPE ty_version.
     CLASS-METHODS create
@@ -44,6 +59,9 @@ CLASS zabapdoc_cl_adoc_textblocks DEFINITION PUBLIC FINAL CREATE PRIVATE.
       RETURNING VALUE(result) TYPE REF TO zabapdoc_cl_adoc_textblocks.
 
   PRIVATE SECTION.
+    CLASS-METHODS visit IMPORTING blocks TYPE ty_collection name TYPE string language TYPE string
+      on_date TYPE d fallback TYPE string path TYPE string_table
+      CHANGING output TYPE ty_expansion budget TYPE i.
     TYPES:
       BEGIN OF ty_paragraph,
         style TYPE string,
@@ -282,4 +300,50 @@ CLASS zabapdoc_cl_adoc_textblocks IMPLEMENTATION.
   ENDMETHOD.
 
 
+
+  METHOD expand_collection.
+    DATA budget TYPE i VALUE 5000.
+    DATA path TYPE string_table.
+    visit( EXPORTING blocks = blocks name = root language = language on_date = on_date fallback = fallback path = path
+           CHANGING output = result budget = budget ).
+    IF result-error IS NOT INITIAL.
+      CLEAR result-content.
+    ENDIF.
+  ENDMETHOD.
+  METHOD visit.
+    IF lines( path ) >= 32 OR line_exists( path[ table_line = name ] ).
+      output-error = |Cycle or depth limit at { name }|.
+      RETURN.
+    ENDIF.
+    IF NOT line_exists( blocks[ name = name ] ).
+      output-error = |Unknown block { name }|.
+      RETURN.
+    ENDIF.
+    DATA(chain) = path.
+    INSERT name INTO TABLE chain.
+    IF NOT line_exists( output-dependencies[ table_line = name ] ).
+      INSERT name INTO TABLE output-dependencies.
+    ENDIF.
+    DATA(v) = resolve( versions = blocks[ name = name ]-versions language = language on_date = on_date fallback = fallback ).
+    IF v-approved = abap_false.
+      output-error = |No valid approved version for { name }|.
+      RETURN.
+    ENDIF.
+    LOOP AT v-content INTO DATA(row).
+      budget = budget - 1.
+      IF budget < 0 OR strlen( row-tdline ) > 4096.
+        output-error = `Expansion limit exceeded`.
+        RETURN.
+      ENDIF.
+      IF row-tdformat = `IN`.
+        visit( EXPORTING blocks = blocks name = row-tdline language = language on_date = on_date fallback = fallback path = chain
+               CHANGING output = output budget = budget ).
+        IF output-error IS NOT INITIAL.
+          RETURN.
+        ENDIF.
+      ELSE.
+        INSERT row INTO TABLE output-content.
+      ENDIF.
+    ENDLOOP.
+  ENDMETHOD.
 ENDCLASS.

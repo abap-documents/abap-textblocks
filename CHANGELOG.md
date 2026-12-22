@@ -1,5 +1,9 @@
 # 0.1.0
 
+## 0.3.0
+
+Resolve nested, versioned collections with cycle detection and a dependency list.
+
 ## 0.2.0
 
 Resolve approved translations by validity date, revision and fallback language.

@@ -95,3 +95,23 @@ CLASS ltcl_blocks IMPLEMENTATION.
     cl_abap_unit_assert=>assert_equals( act = parent->to_html( ) exp = `<h1>A &amp; B</h1><p>7</p>` ).
   ENDMETHOD.
 ENDCLASS.
+
+CLASS ltcl_nested DEFINITION FINAL FOR TESTING DURATION SHORT RISK LEVEL HARMLESS.
+  PRIVATE SECTION.
+    METHODS nested FOR TESTING.
+ENDCLASS.
+CLASS ltcl_nested IMPLEMENTATION.
+  METHOD nested.
+    DATA(blocks) = VALUE zabapdoc_cl_adoc_textblocks=>ty_collection(
+      ( name = `A` versions = VALUE #( ( language = `EN` approved = abap_true content = VALUE #( ( tdformat = `IN` tdline = `B` ) ) ) ) )
+      ( name = `B` versions = VALUE #( ( language = `DE` approved = abap_true content = VALUE #( ( tdformat = `P` tdline = `Hallo` ) ) ) ) ) ).
+    DATA(r) = zabapdoc_cl_adoc_textblocks=>expand_collection( blocks = blocks root = `A` language = `DE` on_date = '20270101' ).
+    cl_abap_unit_assert=>assert_initial( r-error ).
+    cl_abap_unit_assert=>assert_equals( act = r-content[ 1 ]-tdline exp = `Hallo` ).
+    cl_abap_unit_assert=>assert_equals( act = lines( r-dependencies ) exp = 2 ).
+    blocks[ name = `B` ]-versions[ 1 ]-content = VALUE #( ( tdformat = `IN` tdline = `A` ) ).
+    r = zabapdoc_cl_adoc_textblocks=>expand_collection( blocks = blocks root = `A` language = `DE` on_date = '20270101' ).
+    cl_abap_unit_assert=>assert_not_initial( r-error ).
+    cl_abap_unit_assert=>assert_initial( r-content ).
+  ENDMETHOD.
+ENDCLASS.
