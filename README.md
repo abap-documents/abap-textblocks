@@ -4,11 +4,18 @@ Reuse a set of paragraphs in plain text, HTML mail, PDF and Word. Compose
 blocks in ABAP or read a standard text from SO10. Each output uses the same
 placeholder values.
 
+## Text Block Editor
+
+Edit a template, replace its placeholders and download the result as PDF or DOCX.
+
+**[Try it in the browser](https://abap-documents.github.io/app-textblock-editor/)** without an SAP login.
+For installation instructions and source code, see [app-textblock-editor](https://github.com/abap-documents/app-textblock-editor).
+
 ## Install
 
 Install this repository alone with abapGit. The core under src/ provides language-neutral paragraphs, ITF import, conditional inclusion, placeholder discovery and HTML and text output. Run npm ci and npm test for Standard 7.50 and Cloud lint and the transpiled unit tests.
 
-Optional adapters live outside src/. Import only the class pair you need into a separate package or use the [text editor](https://github.com/abap-documents/app-textblock-editor), which already includes both document adapters. Avoid importing duplicate classes. PDF needs abap-pdf, Word needs abap-docx. Only the Standard ABAP SO10 adapter calls READ_TEXT. Verify it on your system before use.
+Optional adapters live outside src/. Import only the class pair you need into a separate package or use the Text Block Editor, which already includes both document adapters. Avoid importing duplicate classes. PDF needs abap-pdf, Word needs abap-docx. Only the Standard ABAP SO10 adapter calls READ_TEXT. Verify it on your system before use.
 
 ## A message in four formats
 
