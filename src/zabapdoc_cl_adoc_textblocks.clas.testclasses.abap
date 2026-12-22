@@ -1,5 +1,6 @@
 CLASS ltcl_blocks DEFINITION FINAL FOR TESTING DURATION SHORT RISK LEVEL HARMLESS.
   PRIVATE SECTION.
+    METHODS valid_version FOR TESTING.
     METHODS escape_once FOR TESTING.
     METHODS itf FOR TESTING.
     METHODS missing FOR TESTING.
@@ -11,6 +12,16 @@ CLASS ltcl_blocks DEFINITION FINAL FOR TESTING DURATION SHORT RISK LEVEL HARMLES
 ENDCLASS.
 
 CLASS ltcl_blocks IMPLEMENTATION.
+  METHOD valid_version.
+    DATA(v) = VALUE zabapdoc_cl_adoc_textblocks=>ty_versions(
+      ( language = `EN` approved = abap_true revision = 1 )
+      ( language = `DE` approved = abap_true revision = 2 valid_to = `20260101` )
+      ( language = `DE` approved = abap_false revision = 3 ) ).
+    DATA(a) = zabapdoc_cl_adoc_textblocks=>resolve( versions = v language = `de` on_date = `20260101` ).
+    DATA(b) = zabapdoc_cl_adoc_textblocks=>resolve( versions = v language = `de` on_date = `20260102` ).
+    cl_abap_unit_assert=>assert_equals( act = a-revision exp = 2 ).
+    cl_abap_unit_assert=>assert_equals( act = b-revision exp = 1 ).
+  ENDMETHOD.
   METHOD escape_once.
     DATA(block) = zabapdoc_cl_adoc_textblocks=>create( )->add( `&Name& / &NAME&`
       )->set( name = `name` value = `old` )->set( name = `NAME` value = `<x>&ID&` ).

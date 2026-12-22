@@ -8,6 +8,17 @@ CLASS zabapdoc_cl_adoc_textblocks DEFINITION PUBLIC FINAL CREATE PRIVATE.
       END OF ty_line,
       ty_lines TYPE STANDARD TABLE OF ty_line WITH EMPTY KEY.
 
+    TYPES: BEGIN OF ty_version,
+             language TYPE string,
+             valid_from TYPE d,
+             valid_to TYPE d,
+             approved TYPE abap_bool,
+             revision TYPE i,
+             content TYPE ty_lines,
+           END OF ty_version,
+           ty_versions TYPE STANDARD TABLE OF ty_version WITH EMPTY KEY.
+    CLASS-METHODS resolve IMPORTING versions TYPE ty_versions language TYPE string on_date TYPE d fallback TYPE string DEFAULT `EN`
+      RETURNING VALUE(result) TYPE ty_version.
     CLASS-METHODS create
       RETURNING VALUE(result) TYPE REF TO zabapdoc_cl_adoc_textblocks.
     CLASS-METHODS from_itf
@@ -50,6 +61,25 @@ CLASS zabapdoc_cl_adoc_textblocks DEFINITION PUBLIC FINAL CREATE PRIVATE.
 ENDCLASS.
 
 CLASS zabapdoc_cl_adoc_textblocks IMPLEMENTATION.
+  METHOD resolve.
+    DATA priorities TYPE string_table.
+    INSERT to_upper( language ) INTO TABLE priorities.
+    INSERT to_upper( fallback ) INTO TABLE priorities.
+    LOOP AT priorities INTO DATA(wanted).
+      LOOP AT versions INTO DATA(entry) WHERE approved = abap_true.
+        IF to_upper( entry-language ) <> wanted OR entry-valid_from > on_date OR ( entry-valid_to IS NOT INITIAL AND entry-valid_to < on_date ).
+          CONTINUE.
+        ENDIF.
+        IF result IS INITIAL OR entry-revision > result-revision.
+          result = entry.
+        ENDIF.
+      ENDLOOP.
+      IF result IS NOT INITIAL.
+        RETURN.
+      ENDIF.
+    ENDLOOP.
+  ENDMETHOD.
+
   METHOD create.
     result = NEW #( ).
   ENDMETHOD.
