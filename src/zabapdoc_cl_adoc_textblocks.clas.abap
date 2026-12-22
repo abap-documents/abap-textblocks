@@ -13,11 +13,6 @@ CLASS zabapdoc_cl_adoc_textblocks DEFINITION PUBLIC FINAL CREATE PRIVATE.
     CLASS-METHODS from_itf
       IMPORTING lines TYPE ty_lines
       RETURNING VALUE(result) TYPE REF TO zabapdoc_cl_adoc_textblocks.
-    "! Standard ABAP only. Pass a SAP language key or a two-character ISO code.
-    CLASS-METHODS load
-      IMPORTING name TYPE string language TYPE string
-      RETURNING VALUE(result) TYPE REF TO zabapdoc_cl_adoc_textblocks.
-
     METHODS add
       IMPORTING text TYPE string style TYPE string DEFAULT `P`
       RETURNING VALUE(result) TYPE REF TO zabapdoc_cl_adoc_textblocks.
@@ -32,8 +27,10 @@ CLASS zabapdoc_cl_adoc_textblocks DEFINITION PUBLIC FINAL CREATE PRIVATE.
     METHODS template RETURNING VALUE(result) TYPE ty_lines.
     METHODS to_text RETURNING VALUE(result) TYPE string.
     METHODS to_html RETURNING VALUE(result) TYPE string.
-    METHODS to_pdf RETURNING VALUE(result) TYPE xstring.
-    METHODS to_docx RETURNING VALUE(result) TYPE xstring.
+    METHODS document_lines RETURNING VALUE(result) TYPE ty_lines.
+    METHODS placeholders RETURNING VALUE(result) TYPE string_table.
+    METHODS add_if IMPORTING enabled TYPE abap_bool text TYPE string style TYPE string DEFAULT `P`
+      RETURNING VALUE(result) TYPE REF TO zabapdoc_cl_adoc_textblocks.
 
   PRIVATE SECTION.
     TYPES:
@@ -86,6 +83,43 @@ CLASS zabapdoc_cl_adoc_textblocks IMPLEMENTATION.
       INSERT VALUE #( name = key val = value ) INTO TABLE bindings.
     ENDIF.
     result = me.
+  ENDMETHOD.
+
+  METHOD add_if.
+    IF enabled = abap_true.
+      add( text = text style = style ).
+    ENDIF.
+    result = me.
+  ENDMETHOD.
+
+  METHOD placeholders.
+    LOOP AT paragraphs INTO DATA(p).
+      DATA(offset) = 0.
+      WHILE offset < strlen( p-text ).
+        DATA(first) = find( val = p-text sub = `&` off = offset ).
+        IF first < 0.
+          EXIT.
+        ENDIF.
+        offset = first + 1.
+        DATA(last) = find( val = p-text sub = `&` off = offset ).
+        IF last <= offset.
+          CONTINUE.
+        ENDIF.
+        DATA(key) = to_upper( substring( val = p-text off = offset len = last - offset ) ).
+        IF key CO `ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-`.
+          INSERT key INTO TABLE result.
+          offset = last + 1.
+        ENDIF.
+      ENDWHILE.
+    ENDLOOP.
+    SORT result.
+    DELETE ADJACENT DUPLICATES FROM result.
+  ENDMETHOD.
+
+  METHOD document_lines.
+    LOOP AT paragraphs INTO DATA(p).
+      INSERT VALUE #( tdformat = p-style tdline = markup( paragraph = p html = abap_false ) ) INTO TABLE result.
+    ENDLOOP.
   ENDMETHOD.
 
   METHOD expand.
@@ -145,62 +179,6 @@ CLASS zabapdoc_cl_adoc_textblocks IMPLEMENTATION.
           result->add( text = line-tdline style = CONV string( line-tdformat ) ).
       ENDCASE.
     ENDLOOP.
-  ENDMETHOD.
-
-  METHOD load.
-    DATA text_name TYPE c LENGTH 70.
-    DATA lang TYPE c LENGTH 1.
-    DATA text_id TYPE c LENGTH 4 VALUE 'ST'.
-    DATA text_object TYPE c LENGTH 10 VALUE 'TEXT'.
-    DATA buffer TYPE REF TO data.
-    DATA input TYPE ty_lines.
-    FIELD-SYMBOLS <lines> TYPE STANDARD TABLE.
-    IF name IS INITIAL OR strlen( name ) > 70 OR language IS INITIAL OR strlen( language ) > 2.
-      RAISE EXCEPTION TYPE zabapdoc_cx_adoc_textblocks
-        EXPORTING detail = `Expected an SO10 name and a SAP or ISO language key`.
-    ENDIF.
-    text_name = to_upper( name ).
-    TRY.
-        IF strlen( language ) = 2.
-          DATA(iso) = to_upper( language ).
-          DATA(languages) = `T002`.
-          SELECT SINGLE spras FROM (languages) WHERE laiso = @iso INTO @lang.
-          IF sy-subrc <> 0.
-            RAISE EXCEPTION TYPE zabapdoc_cx_adoc_textblocks
-              EXPORTING detail = |Unknown ISO language { iso }|.
-          ENDIF.
-        ELSE.
-          lang = language.
-        ENDIF.
-        CREATE DATA buffer TYPE STANDARD TABLE OF (`TLINE`).
-        ASSIGN buffer->* TO <lines>.
-        DATA(fm) = `READ_TEXT`.
-        CALL FUNCTION fm
-          EXPORTING
-            object = text_object
-            id = text_id
-            language = lang
-            name = text_name
-          TABLES
-            lines = <lines>
-          EXCEPTIONS
-            not_found = 1
-            error_message = 2
-            OTHERS = 3.
-        IF sy-subrc <> 0.
-          RAISE EXCEPTION TYPE zabapdoc_cx_adoc_textblocks
-            EXPORTING detail = |READ_TEXT failed for { text_name } ({ lang }), code { sy-subrc }|.
-        ENDIF.
-        LOOP AT <lines> ASSIGNING FIELD-SYMBOL(<line>).
-          ASSIGN COMPONENT 'TDFORMAT' OF STRUCTURE <line> TO FIELD-SYMBOL(<fmt>).
-          ASSIGN COMPONENT 'TDLINE' OF STRUCTURE <line> TO FIELD-SYMBOL(<txt>).
-          INSERT VALUE #( tdformat = <fmt> tdline = <txt> ) INTO TABLE input.
-        ENDLOOP.
-      CATCH cx_root INTO DATA(error).
-        RAISE EXCEPTION TYPE zabapdoc_cx_adoc_textblocks
-          EXPORTING detail = error->get_text( ).
-    ENDTRY.
-    result = from_itf( input ).
   ENDMETHOD.
 
   METHOD template.
@@ -273,32 +251,5 @@ CLASS zabapdoc_cl_adoc_textblocks IMPLEMENTATION.
     ENDIF.
   ENDMETHOD.
 
-  METHOD to_pdf.
-    DATA(pdf) = zabapdoc_cl_adoc_pdf=>create( ).
-    DATA(layout) = NEW zabapdoc_cl_adoc_pdf_layout( pdf ).
-    LOOP AT paragraphs INTO DATA(p).
-      DATA(body) = markup( paragraph = p html = abap_false ).
-      IF p-style = `H1`.
-        layout->set_font( font = pdf->font( `Helvetica-Bold` ) size = 16 ).
-      ELSE.
-        layout->set_font( font = pdf->font( ) size = 10 ).
-      ENDIF.
-      layout->rich_text( body ).
-    ENDLOOP.
-    layout->finish( ).
-    result = pdf->render( ).
-  ENDMETHOD.
 
-  METHOD to_docx.
-    DATA(doc) = zabapdoc_cl_adoc_docx=>create( ).
-    LOOP AT paragraphs INTO DATA(p).
-      DATA(body) = markup( paragraph = p html = abap_false ).
-      IF p-style = `H1`.
-        doc->heading( body ).
-      ELSE.
-        doc->paragraph( body ).
-      ENDIF.
-    ENDLOOP.
-    result = doc->render( ).
-  ENDMETHOD.
 ENDCLASS.

@@ -51,18 +51,16 @@ CLASS ltcl_blocks IMPLEMENTATION.
   METHOD formats.
     DATA(block) = zabapdoc_cl_adoc_textblocks=>create( )->add( text = `Order &NO&` style = `B`
       )->set( name = `NO` value = `4711` ).
-    DATA(pdf) = block->to_pdf( ).
-    DATA magic TYPE x LENGTH 5.
-    magic = pdf.
-    cl_abap_unit_assert=>assert_equals( act = magic exp = '255044462D' ).
-    DATA(doc) = zabapdoc_cl_adoc_docx=>read( block->to_docx( ) ).
-    cl_abap_unit_assert=>assert_equals( act = doc->text( ) exp = `Order 4711` ).
+    DATA(lines_out) = block->document_lines( ).
+    cl_abap_unit_assert=>assert_equals( act = lines_out[ 1 ]-tdline exp = `<b>Order 4711</b>` ).
+    block->add_if( enabled = abap_false text = `&SKIP&` )->add_if( enabled = abap_true text = `&no& &city&` ).
+    cl_abap_unit_assert=>assert_equals( act = block->placeholders( ) exp = VALUE string_table( ( `CITY` ) ( `NO` ) ) ).
   ENDMETHOD.
 
   METHOD literal_markup.
     TRY.
         zabapdoc_cl_adoc_textblocks=>create( )->add( `&X&` )->set(
-            name = `X` value = `<b>payload</b>` )->to_docx( ).
+            name = `X` value = `<b>payload</b>` )->document_lines( ).
         cl_abap_unit_assert=>fail( ).
       CATCH zabapdoc_cx_adoc_textblocks.
         RETURN.

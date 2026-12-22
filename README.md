@@ -6,10 +6,9 @@ placeholder values.
 
 ## Install
 
-Install [abap-pdf](https://github.com/abap-documents/abap-pdf) and
-[abap-docx](https://github.com/abap-documents/abap-docx) with abapGit first,
-then install this repository in its own package. Both libraries are compile-time
-dependencies. The development target is Standard ABAP 7.50 or later.
+Install this repository alone with abapGit. The core under src/ provides language-neutral paragraphs, ITF import, conditional inclusion, placeholder discovery and HTML and text output. Run npm ci and npm test for Standard 7.50 and Cloud lint and the transpiled unit tests.
+
+Optional adapters live outside src/. Import only the class pair you need into a separate package or use the [text editor](https://github.com/abap-documents/app-textblock-editor), which already includes both document adapters. Avoid importing duplicate classes. PDF needs abap-pdf, Word needs abap-docx. Only the Standard ABAP SO10 adapter calls READ_TEXT. Verify it on your system before use.
 
 ## A message in four formats
 
@@ -28,8 +27,8 @@ DATA(message) = zabapdoc_cl_adoc_textblocks=>create(
 
 DATA(plain) = message->to_text( ).
 DATA(html)  = message->to_html( ).
-DATA(pdf)   = message->to_pdf( ).
-DATA(docx)  = message->to_docx( ).
+DATA(pdf)   = zabapdoc_cl_adoc_tb_pdf=>render( message ).
+DATA(docx)  = zabapdoc_cl_adoc_tb_docx=>render( message ).
 ```
 
 The HTML string is a fragment with escaped text. PDF and DOCX are XSTRINGs.
@@ -42,7 +41,7 @@ these outputs reject paragraphs containing both angle brackets.
 
 ```abap
 TRY.
-    DATA(text) = zabapdoc_cl_adoc_textblocks=>load(
+    DATA(text) = zabapdoc_cl_adoc_tb_so10=>load(
         name = `Z_ORDER_CONFIRMATION` language = `DE` ).
     text->set( name = `ORDER` value = `4711` ).
     DATA(mail) = text->to_html( ).
@@ -74,9 +73,6 @@ include_block copies paragraphs at call time. Bind all values on the parent.
 template returns normalized paragraphs without values for the application's
 own storage, language selection or versioning. Restore with from_itf.
 
-## Development
+## Composition and validation
 
-Run `npm ci` and `npm test` with Node 22 and Git. The preparation script
-fetches pinned sources into deps. The tests run on transpiled ABAP and
-include a PDF signature check and a Word round trip. Verify READ_TEXT and
-language lookup on an SAP system with a known SO10 text.
+Use `add_if( enabled = lv_flag text = lv_paragraph )` for an optional paragraph. Use `placeholders( )` to compare sorted, distinct names between translations. The output of `template( )` contains no bound values. The editor tests the optional document adapters. Database access and actual SAP activation remain unverified.

@@ -1,6 +1,6 @@
 {
   "name": "abap-textblocks",
-  "version": "1.0.0",
+  "version": "0.1.0",
   "license": "MIT",
   "devDependencies": {
     "@abaplint/cli": "^2.120.149",
@@ -10,6 +10,11 @@
   },
   "private": true,
   "scripts": {
-    "test": "node node/setup/prepare.mjs && abaplint abaplint.jsonc && abap_transpile node/setup/abap_transpile.json && node node/output/index.mjs"
+    "prepare:deps": "node node/setup/prepare.mjs",
+    "check": "npm run prepare:deps && abaplint abaplint.jsonc && abaplint cloud.jsonc",
+    "test": "npm run check && abap_transpile node/setup/abap_transpile.json && node node/output/index.mjs",
+    "downport": "abaplint --fix .github/abaplint/abap_702.jsonc",
+    "auto_transpile": "npm run prepare:deps && abap_transpile node/setup/abap_transpile.json",
+    "unit": "node node/output/index.mjs"
   }
 }
