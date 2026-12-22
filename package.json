@@ -1,0 +1,15 @@
+{
+  "name": "abap-textblocks",
+  "version": "1.0.0",
+  "license": "MIT",
+  "devDependencies": {
+    "@abaplint/cli": "^2.120.149",
+    "@abaplint/database-sqlite": "^2.14.12",
+    "@abaplint/runtime": "^2.14.15",
+    "@abaplint/transpiler-cli": "^2.14.15"
+  },
+  "private": true,
+  "scripts": {
+    "test": "node node/setup/prepare.mjs && abaplint abaplint.jsonc && abap_transpile node/setup/abap_transpile.json && node node/output/index.mjs"
+  }
+}
