@@ -1,4 +1,8 @@
-# 0.1.0
+# Changes
+
+## 0.4.0
+
+Include document templates: `zabapdoc_cl_adoc_templates` moves here unchanged from abap-templates 0.1.0. Migration: remove that package before pulling this release. Calling code needs no change.
 
 ## 0.3.0
 
@@ -7,5 +11,7 @@ Resolve nested, versioned collections with cycle detection and a dependency list
 ## 0.2.0
 
 Resolve approved translations by validity date, revision and fallback language.
+
+## 0.1.0
 
 First public core for reusable paragraphs, HTML, ITF import, conditional text and placeholder catalogs. The development branch previously linked PDF and Word directly. Use the optional render adapters and the separate SO10 reader as shown in the README. Application code should use the public textblocks class. Versioned downloads use v0.1.0 and v0.1.0-702.

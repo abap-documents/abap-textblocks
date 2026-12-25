@@ -93,3 +93,11 @@ Resolve nested, versioned collections with cycle detection and a dependency list
 Store the collection as `ty_collection`. Rows of format IN name another entry. Call `expand_collection` before `from_itf`. The result lists visited keys in order, including the root. Reject an error before rendering. Limits are 32 levels, 5000 rows including references and 4096 characters per row. Only approved versions valid at the supplied date are selected. Apply access control before constructing the collection.
 
 For optional classic persistence, install the SO10 reader separately. The [create-only writer](optional/so10/create.abap) accepts a validated SAPscript name under ZADOC_, checks a custom authorization object and leaves commit control to the caller. Configure ZADOC_TXT with ACTVT and TDNAME and enforce matching read checks in your application. Never install this adapter in ABAP Cloud.
+
+## Document templates
+
+From 0.4 `zabapdoc_cl_adoc_templates` is part of this package. It came unchanged from abap-templates, which is no longer needed. If abap-templates is installed in its own package, uninstall it before pulling 0.4, so that the class belongs to one package only. Calling code stays as it is.
+
+Call `zabapdoc_cl_adoc_templates=>resolve` with an authorized, tenant-local catalog. Filter by ID, format, approval and inclusive dates. Prefer the requested language over English, then company over global, then highest version. Keep keys unique. An initial result signals no match. Use `bind` for plain text and check error before use. Values are inserted literally once. Apply escaping in your output format.
+
+The two classes use different placeholders: text blocks use `&NAME&`, document templates use `{{NAME}}`.
