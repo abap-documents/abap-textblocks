@@ -2,7 +2,7 @@
 
 ## 0.4.0
 
-Include document templates: `zabapdoc_cl_adoc_templates` moves here unchanged from abap-templates 0.1.0. Migration: remove that package before pulling this release. Calling code needs no change.
+Include document templates: `zabapdoc_cl_adoc_templates` moves here unchanged from abap-templates 0.1.0. Migration: remove that package before pulling this release. Calling code needs no change. Fix: `zabapdoc_cl_adoc_templates=>resolve` compares the language without regard to case, as `zabapdoc_cl_adoc_textblocks=>resolve` does - `fr` against a catalog row `FR` returned the English template, and a row written `en` was never found as the fallback.
 
 ## 0.3.0
 

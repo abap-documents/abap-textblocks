@@ -18,12 +18,15 @@ CLASS zabapdoc_cl_adoc_templates IMPLEMENTATION.
   METHOD resolve.
     DATA best TYPE i.
     DATA score TYPE i.
+    DATA(wanted) = to_upper( language ).
     LOOP AT catalog INTO DATA(row) WHERE id = id AND format = format AND approved = abap_true.
       CHECK row-valid_from <= valid_on AND ( row-valid_to IS INITIAL OR row-valid_to >= valid_on ).
       CHECK row-company IS INITIAL OR row-company = company.
-      CHECK row-language = language OR row-language = 'EN'.
+      " a language in any case, as zabapdoc_cl_adoc_textblocks=>resolve reads it
+      DATA(row_language) = to_upper( row-language ).
+      CHECK row_language = wanted OR row_language = `EN`.
       score = 1.
-      IF row-language = language. score = score + 2. ENDIF.
+      IF row_language = wanted. score = score + 2. ENDIF.
       IF row-company = company. score = score + 1. ENDIF.
       IF score > best OR ( score = best AND row-version > result-version ).
         best = score.
