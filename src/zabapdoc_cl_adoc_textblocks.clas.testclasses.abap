@@ -15,10 +15,10 @@ CLASS ltcl_blocks IMPLEMENTATION.
   METHOD valid_version.
     DATA(v) = VALUE zabapdoc_cl_adoc_textblocks=>ty_versions(
       ( language = `EN` approved = abap_true revision = 1 )
-      ( language = `DE` approved = abap_true revision = 2 valid_to = `20260101` )
-      ( language = `DE` approved = abap_false revision = 3 ) ).
-    DATA(a) = zabapdoc_cl_adoc_textblocks=>resolve( versions = v language = `de` on_date = `20260101` ).
-    DATA(b) = zabapdoc_cl_adoc_textblocks=>resolve( versions = v language = `de` on_date = `20260102` ).
+      ( language = `FR` approved = abap_true revision = 2 valid_to = `20260101` )
+      ( language = `FR` approved = abap_false revision = 3 ) ).
+    DATA(a) = zabapdoc_cl_adoc_textblocks=>resolve( versions = v language = `fr` on_date = `20260101` ).
+    DATA(b) = zabapdoc_cl_adoc_textblocks=>resolve( versions = v language = `fr` on_date = `20260102` ).
     cl_abap_unit_assert=>assert_equals( act = a-revision exp = 2 ).
     cl_abap_unit_assert=>assert_equals( act = b-revision exp = 1 ).
   ENDMETHOD.
@@ -104,13 +104,13 @@ CLASS ltcl_nested IMPLEMENTATION.
   METHOD nested.
     DATA(blocks) = VALUE zabapdoc_cl_adoc_textblocks=>ty_collection(
       ( name = `A` versions = VALUE #( ( language = `EN` approved = abap_true content = VALUE #( ( tdformat = `IN` tdline = `B` ) ) ) ) )
-      ( name = `B` versions = VALUE #( ( language = `DE` approved = abap_true content = VALUE #( ( tdformat = `P` tdline = `Hallo` ) ) ) ) ) ).
-    DATA(r) = zabapdoc_cl_adoc_textblocks=>expand_collection( blocks = blocks root = `A` language = `DE` on_date = '20270101' ).
+      ( name = `B` versions = VALUE #( ( language = `FR` approved = abap_true content = VALUE #( ( tdformat = `P` tdline = `Bonjour` ) ) ) ) ) ).
+    DATA(r) = zabapdoc_cl_adoc_textblocks=>expand_collection( blocks = blocks root = `A` language = `FR` on_date = '20270101' ).
     cl_abap_unit_assert=>assert_initial( r-error ).
-    cl_abap_unit_assert=>assert_equals( act = r-content[ 1 ]-tdline exp = `Hallo` ).
+    cl_abap_unit_assert=>assert_equals( act = r-content[ 1 ]-tdline exp = `Bonjour` ).
     cl_abap_unit_assert=>assert_equals( act = lines( r-dependencies ) exp = 2 ).
     blocks[ name = `B` ]-versions[ 1 ]-content = VALUE #( ( tdformat = `IN` tdline = `A` ) ).
-    r = zabapdoc_cl_adoc_textblocks=>expand_collection( blocks = blocks root = `A` language = `DE` on_date = '20270101' ).
+    r = zabapdoc_cl_adoc_textblocks=>expand_collection( blocks = blocks root = `A` language = `FR` on_date = '20270101' ).
     cl_abap_unit_assert=>assert_not_initial( r-error ).
     cl_abap_unit_assert=>assert_initial( r-content ).
   ENDMETHOD.
