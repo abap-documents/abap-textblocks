@@ -49,7 +49,7 @@ these outputs reject paragraphs containing both angle brackets.
 ```abap
 TRY.
     DATA(text) = zabapdoc_cl_adoc_tb_so10=>load(
-        name = `Z_ORDER_CONFIRMATION` language = `DE` ).
+        name = `Z_ORDER_CONFIRMATION` language = `EN` ).
     text->set( name = `ORDER` value = `4711` ).
     DATA(mail) = text->to_html( ).
   CATCH zabapdoc_cx_adoc_textblocks INTO DATA(error).
