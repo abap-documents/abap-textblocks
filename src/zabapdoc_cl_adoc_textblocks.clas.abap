@@ -131,10 +131,27 @@ CLASS zabapdoc_cl_adoc_textblocks DEFINITION PUBLIC FINAL CREATE PRIVATE.
       BEGIN OF ty_value,
         name TYPE string,
         val  TYPE string,
-      END OF ty_value.
+      END OF ty_value,
+      BEGIN OF ty_segment,
+        text    TYPE string,
+        literal TYPE abap_bool,
+      END OF ty_segment,
+      ty_segments TYPE STANDARD TABLE OF ty_segment WITH EMPTY KEY.
     DATA paragraphs TYPE STANDARD TABLE OF ty_paragraph WITH EMPTY KEY.
     DATA bindings TYPE HASHED TABLE OF ty_value WITH UNIQUE KEY name.
+    "! The text cut at the marks <(> and <)> of ITF: what stands between them is literal.
+    CLASS-METHODS segments
+      IMPORTING
+        text          TYPE string
+      RETURNING
+        VALUE(result) TYPE ty_segments.
     METHODS expand
+      IMPORTING
+        text          TYPE string
+      RETURNING
+        VALUE(result) TYPE string.
+    "! A text without literals: its placeholders replaced.
+    METHODS replace_names
       IMPORTING
         text          TYPE string
       RETURNING
@@ -211,7 +228,11 @@ CLASS zabapdoc_cl_adoc_textblocks IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD placeholders.
-    LOOP AT paragraphs INTO DATA(p).
+    DATA texts TYPE ty_segments.
+    LOOP AT paragraphs INTO DATA(paragraph).
+      INSERT LINES OF segments( paragraph-text ) INTO TABLE texts.
+    ENDLOOP.
+    LOOP AT texts INTO DATA(p) WHERE literal = abap_false.
       DATA(offset) = 0.
       WHILE strlen( p-text ) > offset.
         DATA(first) = find( val = p-text sub = `&` off = offset ).
@@ -240,7 +261,29 @@ CLASS zabapdoc_cl_adoc_textblocks IMPLEMENTATION.
     ENDLOOP.
   ENDMETHOD.
 
+  METHOD segments.
+    DATA(rest) = text.
+    WHILE rest CS `<(>`.
+      DATA(tail) = substring_after( val = rest sub = `<(>` ).
+      IF tail NS `<)>`.
+        " no end: not a mark
+        EXIT.
+      ENDIF.
+      INSERT VALUE #( text = substring_before( val = rest sub = `<(>` ) ) INTO TABLE result.
+      INSERT VALUE #( text = substring_before( val = tail sub = `<)>` ) literal = abap_true ) INTO TABLE result.
+      rest = substring_after( val = tail sub = `<)>` ).
+    ENDWHILE.
+    INSERT VALUE #( text = rest ) INTO TABLE result.
+  ENDMETHOD.
+
   METHOD expand.
+    LOOP AT segments( text ) INTO DATA(segment).
+      result = result && COND string( WHEN segment-literal = abap_true THEN segment-text
+                                      ELSE replace_names( segment-text ) ).
+    ENDLOOP.
+  ENDMETHOD.
+
+  METHOD replace_names.
     FIELD-SYMBOLS <binding> TYPE ty_value.
     " Only scan the original template. A value may itself contain &NAME&.
     DATA(offset) = 0.

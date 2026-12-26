@@ -74,6 +74,9 @@ This is a small ITF dialect. Map customer paragraph styles before import.
 Commands (/:) and unknown paragraph styles raise an exception. No scripts
 or includes are executed. Represent formatting with paragraph styles.
 
+What stands between `<(>` and `<)>` is literal text. The SAPscript editor stores a typed
+`&` or `<` that way: `Smith <(>&<)> Sons` reads `Smith & Sons`, and no placeholder starts there.
+
 Use &NAME& for a required value. Names are case insensitive and may contain
 letters A-Z, digits, hyphens and underscores. Replacements are single pass.
 include_block copies paragraphs at call time. Bind all values on the parent.

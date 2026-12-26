@@ -3,6 +3,7 @@ CLASS ltcl_blocks DEFINITION FINAL FOR TESTING DURATION SHORT RISK LEVEL HARMLES
     METHODS valid_version FOR TESTING.
     METHODS escape_once FOR TESTING.
     METHODS itf FOR TESTING.
+    METHODS itf_literal FOR TESTING.
     METHODS missing FOR TESTING.
     METHODS commands FOR TESTING.
     METHODS formats FOR TESTING.
@@ -73,6 +74,29 @@ CLASS ltcl_blocks IMPLEMENTATION.
       act = zabapdoc_cl_adoc_textblocks=>create( )->add( `&Name& / &NAME&`
         )->set( name = `name` value = `old` )->set( name = `NAME` value = `<x>&ID&` )->to_html( )
       exp = `<p>&lt;x&gt;&amp;ID&amp; / &lt;x&gt;&amp;ID&amp;</p>` ).
+  ENDMETHOD.
+
+  METHOD itf_literal.
+    " the SAPscript editor stores a typed & or < between two marks, <(> and <)>:
+    " what stands there is text, never a placeholder
+    DATA(block) = zabapdoc_cl_adoc_textblocks=>from_itf( VALUE #(
+      ( tdformat = '*' tdline = `Smith<(>&<)>Sons<(>&<)>Co for &NAME&` )
+      ( tdformat = '*' tdline = `R<(>&<)>D <(><<)> 5 % <(>open` ) ) ).
+    block->set( name = `NAME` value = `<(>&NAME&<)>` ).
+    cl_abap_unit_assert=>assert_equals(
+      act = block->placeholders( )
+      exp = VALUE string_table( ( `NAME` ) ) ).
+    cl_abap_unit_assert=>assert_equals(
+      act = block->to_text( )
+      exp = |Smith&Sons&Co for <(>&NAME&<)>\nR&D < 5 % <(>open| ).
+    block->set( name = `NAME` value = `Ada` ).
+    cl_abap_unit_assert=>assert_equals(
+      act = block->to_html( )
+      exp = `<p>Smith&amp;Sons&amp;Co for Ada</p><p>R&amp;D &lt; 5 % &lt;(&gt;open</p>` ).
+    " the stored template keeps them
+    DATA(copy) = zabapdoc_cl_adoc_textblocks=>from_itf( block->template( ) ).
+    copy->set( name = `NAME` value = `Ada` ).
+    cl_abap_unit_assert=>assert_equals( act = copy->to_text( ) exp = block->to_text( ) ).
   ENDMETHOD.
 
   METHOD itf.
