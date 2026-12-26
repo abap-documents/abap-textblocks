@@ -13,7 +13,7 @@ For installation instructions and source code, see [app-textblock-editor](https:
 
 ## Install
 
-Install this repository alone with abapGit. The core under src/ provides language-neutral paragraphs, ITF import, conditional inclusion, placeholder discovery and HTML and text output. Run npm ci and npm test for Standard 7.50 and Cloud lint and the transpiled unit tests.
+Install this repository alone with abapGit. The core under src/ provides language-neutral paragraphs, ITF import, conditional inclusion, placeholder discovery and HTML and text output. Run `npm ci` and `npm test` with Node 22 for Standard 7.50 and Cloud lint and the transpiled unit tests.
 
 Optional adapters live outside src/. Import only the class pair you need into a separate package or use the Text Block Editor, which already includes both document adapters. Avoid importing duplicate classes. PDF needs abap-pdf, Word needs abap-docx. Only the Standard ABAP SO10 adapter calls READ_TEXT. Verify it on your system before use.
 
@@ -82,11 +82,11 @@ own storage, language selection or versioning. Restore with from_itf.
 
 ## Composition and validation
 
-Use `add_if( enabled = lv_flag text = lv_paragraph )` for an optional paragraph. Use `placeholders( )` to compare sorted, distinct names between translations. The output of `template( )` contains no bound values. The editor tests the optional document adapters. Database access and actual SAP activation remain unverified.
+Use `add_if( enabled = flag text = paragraph )` for an optional paragraph. Use `placeholders( )` to compare sorted, distinct names between translations. The output of `template( )` contains no bound values. The editor tests the optional document adapters. Database access and actual SAP activation remain unverified.
 
 Use `resolve` with one block’s versions and an explicit date. The highest approved revision within the inclusive validity period wins. A missing language falls back to EN by default. An initial result means no match. Supply authorization and persistence in the caller.
 
-## 0.3.0
+## Nested collections
 
 Resolve nested, versioned collections with cycle detection and a dependency list.
 
@@ -96,8 +96,8 @@ For optional classic persistence, install the SO10 reader separately. The [creat
 
 ## Document templates
 
-From 0.4 `zabapdoc_cl_adoc_templates` is part of this package. It came unchanged from abap-templates, which is no longer needed. If abap-templates is installed in its own package, uninstall it before pulling 0.4, so that the class belongs to one package only. Calling code stays as it is.
+From 0.4 `zabapdoc_cl_adoc_templates` is part of this package. It came from abap-templates with the same public methods and types; abap-templates is no longer needed. If abap-templates is installed in its own package, uninstall it before pulling 0.4, so that the class belongs to one package only. Calling code stays as it is.
 
-Call `zabapdoc_cl_adoc_templates=>resolve` with an authorized, tenant-local catalog. Filter by ID, format, approval and inclusive dates. Prefer the requested language over English, then company over global, then highest version. Keep keys unique. An initial result signals no match. Use `bind` for plain text and check error before use. Values are inserted literally once. Apply escaping in your output format.
+Call `zabapdoc_cl_adoc_templates=>resolve` with an authorized, tenant-local catalog. Filter by ID, format, approval and inclusive dates. Prefer the requested language over English, then company over global, then highest version. Keep keys unique. An initial result signals no match. Use `bind` for plain text and check error before use: `UNCLOSED` stands for a `{{` without `}}`, `MISSING` with the name for a name without a field. Names are case-sensitive here. Values are inserted literally once. Apply escaping in your output format.
 
 The two classes use different placeholders: text blocks use `&NAME&`, document templates use `{{NAME}}`.

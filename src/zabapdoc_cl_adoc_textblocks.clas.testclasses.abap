@@ -9,9 +9,54 @@ CLASS ltcl_blocks DEFINITION FINAL FOR TESTING DURATION SHORT RISK LEVEL HARMLES
     METHODS literal_markup FOR TESTING.
     METHODS composition FOR TESTING.
     METHODS reuse_template FOR TESTING.
+    METHODS lone_ampersands FOR TESTING.
+    METHODS version_choice FOR TESTING.
+    METHODS invalid_input FOR TESTING.
 ENDCLASS.
 
 CLASS ltcl_blocks IMPLEMENTATION.
+  METHOD lone_ampersands.
+    " an ampersand that opens no placeholder is text, also right in front of one
+    DATA(block) = zabapdoc_cl_adoc_textblocks=>create( )->add( `A & B &&NO& & C& `
+      )->set( name = `NO` value = `7` ).
+    cl_abap_unit_assert=>assert_equals( act = block->to_text( ) exp = `A & B &7 & C& ` ).
+    cl_abap_unit_assert=>assert_equals( act = block->placeholders( ) exp = VALUE string_table( ( `NO` ) ) ).
+  ENDMETHOD.
+
+  METHOD version_choice.
+    DATA(v) = VALUE zabapdoc_cl_adoc_textblocks=>ty_versions(
+      ( language = `EN` approved = abap_true revision = 9 )
+      ( language = `FR` approved = abap_true revision = 2 )
+      ( language = `FR` approved = abap_true revision = 4 )
+      ( language = `FR` approved = abap_true revision = 3 )
+      ( language = `FR` approved = abap_true revision = 5 valid_from = `20260102` ) ).
+    " the language before the revision, and no version before its first day
+    cl_abap_unit_assert=>assert_equals(
+        act = zabapdoc_cl_adoc_textblocks=>resolve( versions = v language = `FR` on_date = `20260101` )-revision
+        exp = 4 ).
+    cl_abap_unit_assert=>assert_equals(
+        act = zabapdoc_cl_adoc_textblocks=>resolve( versions = v language = `FR` on_date = `20260102` )-revision
+        exp = 5 ).
+    " neither the language nor the fallback
+    cl_abap_unit_assert=>assert_initial(
+        zabapdoc_cl_adoc_textblocks=>resolve( versions = v language = `DE` on_date = `20260101` fallback = `IT` ) ).
+  ENDMETHOD.
+
+  METHOD invalid_input.
+    TRY.
+        zabapdoc_cl_adoc_textblocks=>create( )->add( text = `A` style = `H2` ).
+        cl_abap_unit_assert=>fail( ).
+      CATCH zabapdoc_cx_adoc_textblocks INTO DATA(error).
+        cl_abap_unit_assert=>assert_equals( act = error->get_text( ) exp = `Unknown paragraph style H2` ).
+    ENDTRY.
+    TRY.
+        zabapdoc_cl_adoc_textblocks=>create( )->set( name = `&NO&` value = `1` ).
+        cl_abap_unit_assert=>fail( ).
+      CATCH zabapdoc_cx_adoc_textblocks INTO error.
+        cl_abap_unit_assert=>assert_equals( act = error->get_text( ) exp = `Invalid placeholder name &NO&` ).
+    ENDTRY.
+  ENDMETHOD.
+
   METHOD valid_version.
     DATA(v) = VALUE zabapdoc_cl_adoc_textblocks=>ty_versions(
       ( language = `EN` approved = abap_true revision = 1 )
@@ -22,10 +67,11 @@ CLASS ltcl_blocks IMPLEMENTATION.
     cl_abap_unit_assert=>assert_equals( act = a-revision exp = 2 ).
     cl_abap_unit_assert=>assert_equals( act = b-revision exp = 1 ).
   ENDMETHOD.
+
   METHOD escape_once.
-    DATA(block) = zabapdoc_cl_adoc_textblocks=>create( )->add( `&Name& / &NAME&`
-      )->set( name = `name` value = `old` )->set( name = `NAME` value = `<x>&ID&` ).
-    cl_abap_unit_assert=>assert_equals( act = block->to_html( )
+    cl_abap_unit_assert=>assert_equals(
+      act = zabapdoc_cl_adoc_textblocks=>create( )->add( `&Name& / &NAME&`
+        )->set( name = `name` value = `old` )->set( name = `NAME` value = `<x>&ID&` )->to_html( )
       exp = `<p>&lt;x&gt;&amp;ID&amp; / &lt;x&gt;&amp;ID&amp;</p>` ).
   ENDMETHOD.
 
@@ -36,7 +82,8 @@ CLASS ltcl_blocks IMPLEMENTATION.
       ( tdformat = '/' tdline = `Welcome` ) ( tdformat = 'LI' tdline = `One` )
       ( tdformat = 'LI' tdline = `Two` ) ) ).
     block->set( name = `who` value = `Ada` ).
-    cl_abap_unit_assert=>assert_equals( act = block->to_html( )
+    cl_abap_unit_assert=>assert_equals(
+      act = block->to_html( )
       exp = `<p>Dear Ada,<br>Welcome</p><ul><li>One</li><li>Two</li></ul>` ).
     cl_abap_unit_assert=>assert_equals( act = block->to_text( ) exp = |Dear Ada,\nWelcome\n- One\n- Two| ).
   ENDMETHOD.
@@ -98,20 +145,58 @@ ENDCLASS.
 
 CLASS ltcl_nested DEFINITION FINAL FOR TESTING DURATION SHORT RISK LEVEL HARMLESS.
   PRIVATE SECTION.
+    DATA blocks TYPE zabapdoc_cl_adoc_textblocks=>ty_collection.
+    METHODS setup.
     METHODS nested FOR TESTING.
+    METHODS cycle FOR TESTING.
+    METHODS unknown_block FOR TESTING.
+    METHODS not_approved FOR TESTING.
+    METHODS expand
+      IMPORTING
+        root          TYPE string DEFAULT `A`
+      RETURNING
+        VALUE(result) TYPE zabapdoc_cl_adoc_textblocks=>ty_expansion.
 ENDCLASS.
+
 CLASS ltcl_nested IMPLEMENTATION.
+  METHOD setup.
+    blocks = VALUE #(
+      ( name = `A` versions = VALUE #( ( language = `EN` approved = abap_true content = VALUE #(
+          ( tdformat = `H1` tdline = `Start` ) ( tdformat = `IN` tdline = `B` ) ( tdformat = `IN` tdline = `B` ) ) ) ) )
+      ( name = `B` versions = VALUE #( ( language = `FR` approved = abap_true content = VALUE #(
+          ( tdformat = `P` tdline = `Bonjour` ) ) ) ) ) ).
+  ENDMETHOD.
+
+  METHOD expand.
+    result = zabapdoc_cl_adoc_textblocks=>expand_collection(
+        blocks = blocks root = root language = `FR` on_date = '20270101' ).
+  ENDMETHOD.
+
   METHOD nested.
-    DATA(blocks) = VALUE zabapdoc_cl_adoc_textblocks=>ty_collection(
-      ( name = `A` versions = VALUE #( ( language = `EN` approved = abap_true content = VALUE #( ( tdformat = `IN` tdline = `B` ) ) ) ) )
-      ( name = `B` versions = VALUE #( ( language = `FR` approved = abap_true content = VALUE #( ( tdformat = `P` tdline = `Bonjour` ) ) ) ) ) ).
-    DATA(r) = zabapdoc_cl_adoc_textblocks=>expand_collection( blocks = blocks root = `A` language = `FR` on_date = '20270101' ).
+    DATA(r) = expand( ).
     cl_abap_unit_assert=>assert_initial( r-error ).
-    cl_abap_unit_assert=>assert_equals( act = r-content[ 1 ]-tdline exp = `Bonjour` ).
-    cl_abap_unit_assert=>assert_equals( act = lines( r-dependencies ) exp = 2 ).
+    cl_abap_unit_assert=>assert_equals( act = zabapdoc_cl_adoc_textblocks=>from_itf( r-content )->to_text( )
+                                        exp = |Start\nBonjour\nBonjour| ).
+    " in the order of the visit, a block included twice is listed once
+    cl_abap_unit_assert=>assert_equals( act = r-dependencies exp = VALUE string_table( ( `A` ) ( `B` ) ) ).
+  ENDMETHOD.
+
+  METHOD cycle.
     blocks[ name = `B` ]-versions[ 1 ]-content = VALUE #( ( tdformat = `IN` tdline = `A` ) ).
-    r = zabapdoc_cl_adoc_textblocks=>expand_collection( blocks = blocks root = `A` language = `FR` on_date = '20270101' ).
-    cl_abap_unit_assert=>assert_not_initial( r-error ).
+    DATA(r) = expand( ).
+    cl_abap_unit_assert=>assert_equals( act = r-error exp = `Cycle or depth limit at A` ).
     cl_abap_unit_assert=>assert_initial( r-content ).
+  ENDMETHOD.
+
+  METHOD unknown_block.
+    blocks[ name = `B` ]-versions[ 1 ]-content = VALUE #( ( tdformat = `IN` tdline = `C` ) ).
+    DATA(r) = expand( ).
+    cl_abap_unit_assert=>assert_equals( act = r-error exp = `Unknown block C` ).
+    cl_abap_unit_assert=>assert_initial( r-content ).
+  ENDMETHOD.
+
+  METHOD not_approved.
+    blocks[ name = `B` ]-versions[ 1 ]-approved = abap_false.
+    cl_abap_unit_assert=>assert_equals( act = expand( `B` )-error exp = `No valid approved version for B` ).
   ENDMETHOD.
 ENDCLASS.

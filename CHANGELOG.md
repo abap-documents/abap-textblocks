@@ -4,6 +4,8 @@
 
 Include document templates: `zabapdoc_cl_adoc_templates` moves here unchanged from abap-templates 0.1.0. Migration: remove that package before pulling this release. Calling code needs no change. Fix: `zabapdoc_cl_adoc_templates=>resolve` compares the language without regard to case, as `zabapdoc_cl_adoc_textblocks=>resolve` does - `fr` against a catalog row `FR` returned the English template, and a row written `en` was never found as the fallback.
 
+Fix: `zabapdoc_cl_adoc_templates=>bind` keeps the blanks in front of a placeholder and at the end of the text. `Dear {{NAME}}` became `DearAda` in the transpiled runtime. ABAP Doc now describes every public method.
+
 ## 0.3.0
 
 Resolve nested, versioned collections with cycle detection and a dependency list.
