@@ -6,7 +6,7 @@ CLASS zabapdoc_cl_adoc_textblocks DEFINITION PUBLIC FINAL CREATE PRIVATE.
         tdformat TYPE c LENGTH 2,
         tdline   TYPE string,
       END OF ty_line,
-      ty_lines TYPE STANDARD TABLE OF ty_line WITH EMPTY KEY.
+      ty_lines TYPE STANDARD TABLE OF ty_line WITH DEFAULT KEY.
 
     TYPES: BEGIN OF ty_version,
              language   TYPE string,
@@ -16,7 +16,7 @@ CLASS zabapdoc_cl_adoc_textblocks DEFINITION PUBLIC FINAL CREATE PRIVATE.
              revision   TYPE i,
              content    TYPE ty_lines,
            END OF ty_version,
-           ty_versions TYPE STANDARD TABLE OF ty_version WITH EMPTY KEY.
+           ty_versions TYPE STANDARD TABLE OF ty_version WITH DEFAULT KEY.
     TYPES: BEGIN OF ty_named,
              name     TYPE string,
              versions TYPE ty_versions,
@@ -136,8 +136,8 @@ CLASS zabapdoc_cl_adoc_textblocks DEFINITION PUBLIC FINAL CREATE PRIVATE.
         text    TYPE string,
         literal TYPE abap_bool,
       END OF ty_segment,
-      ty_segments TYPE STANDARD TABLE OF ty_segment WITH EMPTY KEY.
-    DATA paragraphs TYPE STANDARD TABLE OF ty_paragraph WITH EMPTY KEY.
+      ty_segments TYPE STANDARD TABLE OF ty_segment WITH DEFAULT KEY.
+    DATA paragraphs TYPE STANDARD TABLE OF ty_paragraph WITH DEFAULT KEY.
     DATA bindings TYPE HASHED TABLE OF ty_value WITH UNIQUE KEY name.
     "! The text cut at the marks <(> and <)> of ITF: what stands between them is literal.
     CLASS-METHODS segments
@@ -167,10 +167,16 @@ ENDCLASS.
 CLASS zabapdoc_cl_adoc_textblocks IMPLEMENTATION.
   METHOD resolve.
     DATA priorities TYPE string_table.
-    INSERT to_upper( language ) INTO TABLE priorities.
-    INSERT to_upper( fallback ) INTO TABLE priorities.
-    LOOP AT priorities INTO DATA(wanted).
-      LOOP AT versions INTO DATA(entry) WHERE approved = abap_true.
+    DATA temp13 TYPE string.
+    DATA temp1 TYPE string.
+    DATA wanted LIKE LINE OF priorities.
+      DATA entry LIKE LINE OF versions.
+    temp13 = to_upper( language ).
+    INSERT temp13 INTO TABLE priorities.
+    temp1 = to_upper( fallback ).
+    INSERT temp1 INTO TABLE priorities.
+    LOOP AT priorities INTO wanted.
+      LOOP AT versions INTO entry WHERE approved = abap_true.
         IF to_upper( entry-language ) <> wanted OR entry-valid_from > on_date
             OR ( entry-valid_to IS NOT INITIAL AND entry-valid_to < on_date ).
           CONTINUE.
@@ -186,14 +192,19 @@ CLASS zabapdoc_cl_adoc_textblocks IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD create.
-    result = NEW #( ).
+    CREATE OBJECT result.
   ENDMETHOD.
 
   METHOD add.
-    DATA(kind) = to_upper( style ).
+    DATA kind TYPE string.
+        DATA temp29 TYPE zabapdoc_cl_adoc_textblocks=>ty_paragraph.
+    kind = to_upper( style ).
     CASE kind.
       WHEN `P` OR `H1` OR `B` OR `I` OR `U` OR `LI`.
-        INSERT VALUE #( style = kind text = text ) INTO TABLE paragraphs.
+        CLEAR temp29.
+        temp29-style = kind.
+        temp29-text = text.
+        INSERT temp29 INTO TABLE paragraphs.
       WHEN OTHERS.
         RAISE EXCEPTION TYPE zabapdoc_cx_adoc_textblocks
           EXPORTING detail = |Unknown paragraph style { style }|.
@@ -202,20 +213,30 @@ CLASS zabapdoc_cl_adoc_textblocks IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD include_block.
-    DATA(snapshot) = block->paragraphs.
+    DATA snapshot LIKE block->paragraphs.
+    snapshot = block->paragraphs.
     INSERT LINES OF snapshot INTO TABLE paragraphs.
     result = me.
   ENDMETHOD.
 
   METHOD set.
-    DATA(key) = to_upper( name ).
+    DATA key TYPE string.
+    DATA temp30 TYPE ty_value.
+      DATA temp31 TYPE zabapdoc_cl_adoc_textblocks=>ty_value.
+    key = to_upper( name ).
     IF key IS INITIAL OR key CN `ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-`.
       RAISE EXCEPTION TYPE zabapdoc_cx_adoc_textblocks
         EXPORTING detail = |Invalid placeholder name { name }|.
     ENDIF.
-    MODIFY TABLE bindings FROM VALUE ty_value( name = key val = value ).
+    CLEAR temp30.
+    temp30-name = key.
+    temp30-val = value.
+    MODIFY TABLE bindings FROM temp30.
     IF sy-subrc <> 0.
-      INSERT VALUE #( name = key val = value ) INTO TABLE bindings.
+      CLEAR temp31.
+      temp31-name = key.
+      temp31-val = value.
+      INSERT temp31 INTO TABLE bindings.
     ENDIF.
     result = me.
   ENDMETHOD.
@@ -229,22 +250,28 @@ CLASS zabapdoc_cl_adoc_textblocks IMPLEMENTATION.
 
   METHOD placeholders.
     DATA texts TYPE ty_segments.
-    LOOP AT paragraphs INTO DATA(paragraph).
+    DATA paragraph LIKE LINE OF paragraphs.
+    DATA p LIKE LINE OF texts.
+      DATA offset TYPE i.
+        DATA first TYPE i.
+        DATA last TYPE i.
+        DATA key TYPE string.
+    LOOP AT paragraphs INTO paragraph.
       INSERT LINES OF segments( paragraph-text ) INTO TABLE texts.
     ENDLOOP.
-    LOOP AT texts INTO DATA(p) WHERE literal = abap_false.
-      DATA(offset) = 0.
+    LOOP AT texts INTO p WHERE literal = abap_false.
+      offset = 0.
       WHILE strlen( p-text ) > offset.
-        DATA(first) = find( val = p-text sub = `&` off = offset ).
+        first = find( val = p-text sub = `&` off = offset ).
         IF first < 0.
           EXIT.
         ENDIF.
         offset = first + 1.
-        DATA(last) = find( val = p-text sub = `&` off = offset ).
+        last = find( val = p-text sub = `&` off = offset ).
         IF last <= offset.
           CONTINUE.
         ENDIF.
-        DATA(key) = to_upper( substring( val = p-text off = offset len = last - offset ) ).
+        key = to_upper( substring( val = p-text off = offset len = last - offset ) ).
         IF key CO `ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-`.
           INSERT key INTO TABLE result.
           offset = last + 1.
@@ -256,57 +283,86 @@ CLASS zabapdoc_cl_adoc_textblocks IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD document_lines.
-    LOOP AT paragraphs INTO DATA(p).
-      INSERT VALUE #( tdformat = p-style tdline = markup( paragraph = p html = abap_false ) ) INTO TABLE result.
+    DATA p LIKE LINE OF paragraphs.
+      DATA temp32 TYPE zabapdoc_cl_adoc_textblocks=>ty_line.
+    LOOP AT paragraphs INTO p.
+      CLEAR temp32.
+      temp32-tdformat = p-style.
+      temp32-tdline = markup( paragraph = p html = abap_false ).
+      INSERT temp32 INTO TABLE result.
     ENDLOOP.
   ENDMETHOD.
 
   METHOD segments.
-    DATA(rest) = text.
+    DATA rest LIKE text.
+      DATA tail TYPE string.
+      DATA temp33 TYPE zabapdoc_cl_adoc_textblocks=>ty_segment.
+      DATA temp34 TYPE zabapdoc_cl_adoc_textblocks=>ty_segment.
+    DATA temp35 TYPE zabapdoc_cl_adoc_textblocks=>ty_segment.
+    rest = text.
     WHILE rest CS `<(>`.
-      DATA(tail) = substring_after( val = rest sub = `<(>` ).
+      tail = substring_after( val = rest sub = `<(>` ).
       IF tail NS `<)>`.
         " no end: not a mark
         EXIT.
       ENDIF.
-      INSERT VALUE #( text = substring_before( val = rest sub = `<(>` ) ) INTO TABLE result.
-      INSERT VALUE #( text = substring_before( val = tail sub = `<)>` ) literal = abap_true ) INTO TABLE result.
+      CLEAR temp33.
+      temp33-text = substring_before( val = rest sub = `<(>` ).
+      INSERT temp33 INTO TABLE result.
+      CLEAR temp34.
+      temp34-text = substring_before( val = tail sub = `<)>` ).
+      temp34-literal = abap_true.
+      INSERT temp34 INTO TABLE result.
       rest = substring_after( val = tail sub = `<)>` ).
     ENDWHILE.
-    INSERT VALUE #( text = rest ) INTO TABLE result.
+    CLEAR temp35.
+    temp35-text = rest.
+    INSERT temp35 INTO TABLE result.
   ENDMETHOD.
 
   METHOD expand.
-    LOOP AT segments( text ) INTO DATA(segment).
-      result = result && COND string( WHEN segment-literal = abap_true THEN segment-text
-                                      ELSE replace_names( segment-text ) ).
+    DATA temp36 TYPE zabapdoc_cl_adoc_textblocks=>ty_segments.
+    DATA segment LIKE LINE OF temp36.
+      DATA temp37 TYPE string.
+    temp36 = segments( text ).
+    LOOP AT temp36 INTO segment.
+      IF segment-literal = abap_true.
+        temp37 = segment-text.
+      ELSE.
+        temp37 = replace_names( segment-text ).
+      ENDIF.
+      result = result && temp37.
     ENDLOOP.
   ENDMETHOD.
 
   METHOD replace_names.
     FIELD-SYMBOLS <binding> TYPE ty_value.
     " Only scan the original template. A value may itself contain &NAME&.
-    DATA(offset) = 0.
+    DATA offset TYPE i.
+      DATA first TYPE i.
+      DATA last TYPE i.
+      DATA key TYPE string.
+    offset = 0.
     WHILE strlen( text ) > offset.
-      DATA(first) = find( val = text sub = `&` off = offset ).
+      first = find( val = text sub = `&` off = offset ).
       IF first < 0.
         result = result && substring( val = text off = offset ).
         EXIT.
       ENDIF.
       result = result && substring( val = text off = offset len = first - offset ).
       offset = first + 1.
-      DATA(last) = find( val = text sub = `&` off = offset ).
+      last = find( val = text sub = `&` off = offset ).
       IF last <= offset.
         result = |{ result }&|.
         CONTINUE.
       ENDIF.
-      DATA(key) = to_upper( substring( val = text off = offset len = last - offset ) ).
+      key = to_upper( substring( val = text off = offset len = last - offset ) ).
       IF key CN `ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-`.
         result = |{ result }&|.
         CONTINUE.
       ENDIF.
       UNASSIGN <binding>.
-      ASSIGN bindings[ name = key ] TO <binding>.
+      READ TABLE bindings WITH KEY name = key ASSIGNING <binding>.
       IF <binding> IS NOT ASSIGNED.
         RAISE EXCEPTION TYPE zabapdoc_cx_adoc_textblocks
           EXPORTING detail = |Missing value for &{ key }&|.
@@ -317,40 +373,58 @@ CLASS zabapdoc_cl_adoc_textblocks IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD from_itf.
+    DATA line LIKE LINE OF lines.
+          DATA idx TYPE i.
+          FIELD-SYMBOLS <p> TYPE zabapdoc_cl_adoc_textblocks=>ty_paragraph.
+          DATA temp38 TYPE string.
+          DATA separator LIKE temp38.
+          DATA temp39 TYPE string.
     result = create( ).
     " without the comments
-    LOOP AT lines INTO DATA(line) WHERE tdformat <> '/*'.
+    LOOP AT lines INTO line WHERE tdformat <> '/*'.
       CASE line-tdformat.
         WHEN '/:'.
           RAISE EXCEPTION TYPE zabapdoc_cx_adoc_textblocks
             EXPORTING detail = `SAPscript commands are not supported`.
         WHEN space OR '=' OR '/=' OR '/'.
-          DATA(idx) = lines( result->paragraphs ).
+          idx = lines( result->paragraphs ).
           IF idx = 0.
             result->add( line-tdline ).
             CONTINUE.
           ENDIF.
-          ASSIGN result->paragraphs[ idx ] TO FIELD-SYMBOL(<p>).
-          DATA(separator) = COND string( WHEN line-tdformat = '/' OR line-tdformat = '/=' THEN |\n|
-                                          WHEN line-tdformat = '=' THEN ``
-                                          ELSE ` ` ).
+          READ TABLE result->paragraphs INDEX idx ASSIGNING <p>.
+          IF line-tdformat = '/' OR line-tdformat = '/='.
+            temp38 = |\n|.
+          ELSEIF line-tdformat = '='.
+            temp38 = ``.
+          ELSE.
+            temp38 = ` `.
+          ENDIF.
+          separator = temp38.
           <p>-text = <p>-text && separator && line-tdline.
         WHEN '*' OR 'AS'.
           result->add( line-tdline ).
         WHEN OTHERS.
-          result->add( text = line-tdline style = CONV string( line-tdformat ) ).
+          temp39 = line-tdformat.
+          result->add( text = line-tdline style = temp39 ).
       ENDCASE.
     ENDLOOP.
   ENDMETHOD.
 
   METHOD template.
-    LOOP AT paragraphs INTO DATA(p).
-      INSERT VALUE #( tdformat = p-style tdline = p-text ) INTO TABLE result.
+    DATA p LIKE LINE OF paragraphs.
+      DATA temp40 TYPE zabapdoc_cl_adoc_textblocks=>ty_line.
+    LOOP AT paragraphs INTO p.
+      CLEAR temp40.
+      temp40-tdformat = p-style.
+      temp40-tdline = p-text.
+      INSERT temp40 INTO TABLE result.
     ENDLOOP.
   ENDMETHOD.
 
   METHOD to_text.
-    LOOP AT paragraphs INTO DATA(p).
+    DATA p LIKE LINE OF paragraphs.
+    LOOP AT paragraphs INTO p.
       IF sy-tabix > 1.
         result = result && |\n|.
       ENDIF.
@@ -362,6 +436,7 @@ CLASS zabapdoc_cl_adoc_textblocks IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD markup.
+        DATA tag TYPE string.
     result = expand( paragraph-text ).
     IF html = abap_true.
       result = replace( val = result sub = `&` with = `&amp;` occ = 0 ).
@@ -378,7 +453,7 @@ CLASS zabapdoc_cl_adoc_textblocks IMPLEMENTATION.
     ENDIF.
     CASE paragraph-style.
       WHEN `B` OR `I` OR `U`.
-        DATA(tag) = to_lower( paragraph-style ).
+        tag = to_lower( paragraph-style ).
         result = |<{ tag }>{ result }</{ tag }>|.
       WHEN `LI`.
         IF html = abap_false.
@@ -388,9 +463,12 @@ CLASS zabapdoc_cl_adoc_textblocks IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD to_html.
-    DATA(in_list) = abap_false.
-    LOOP AT paragraphs INTO DATA(p).
-      DATA(body) = markup( paragraph = p html = abap_true ).
+    DATA in_list LIKE abap_false.
+    DATA p LIKE LINE OF paragraphs.
+      DATA body TYPE string.
+    in_list = abap_false.
+    LOOP AT paragraphs INTO p.
+      body = markup( paragraph = p html = abap_true ).
       IF in_list = abap_true AND p-style <> `LI`.
         result = |{ result }</ul>|.
         in_list = abap_false.
@@ -425,20 +503,42 @@ CLASS zabapdoc_cl_adoc_textblocks IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD visit.
-    IF lines( path ) >= 32 OR line_exists( path[ table_line = name ] ).
+    DATA temp41 LIKE sy-subrc.
+    DATA temp42 LIKE sy-subrc.
+    DATA chain LIKE path.
+    DATA temp43 LIKE sy-subrc.
+    DATA v TYPE zabapdoc_cl_adoc_textblocks=>ty_version.
+    FIELD-SYMBOLS <temp11> LIKE LINE OF blocks.
+    DATA temp12 LIKE sy-tabix.
+    DATA row LIKE LINE OF v-content.
+    IF NOT ( lines( path ) >= 32 ).
+      READ TABLE path WITH KEY table_line = name TRANSPORTING NO FIELDS.
+      temp41 = sy-subrc.
+    ENDIF.
+    IF lines( path ) >= 32 OR temp41 = 0.
       output-error = |Cycle or depth limit at { name }|.
       RETURN.
     ENDIF.
-    IF NOT line_exists( blocks[ name = name ] ).
+    READ TABLE blocks WITH KEY name = name TRANSPORTING NO FIELDS.
+    temp42 = sy-subrc.
+    IF NOT temp42 = 0.
       output-error = |Unknown block { name }|.
       RETURN.
     ENDIF.
-    DATA(chain) = path.
+    chain = path.
     INSERT name INTO TABLE chain.
-    IF NOT line_exists( output-dependencies[ table_line = name ] ).
+    READ TABLE output-dependencies WITH KEY table_line = name TRANSPORTING NO FIELDS.
+    temp43 = sy-subrc.
+    IF NOT temp43 = 0.
       INSERT name INTO TABLE output-dependencies.
     ENDIF.
-    DATA(v) = resolve( versions = blocks[ name = name ]-versions
+    temp12 = sy-tabix.
+    READ TABLE blocks WITH KEY name = name ASSIGNING <temp11>.
+    sy-tabix = temp12.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    v = resolve( versions = <temp11>-versions
                        language = language
                        on_date  = on_date
                        fallback = fallback ).
@@ -446,7 +546,7 @@ CLASS zabapdoc_cl_adoc_textblocks IMPLEMENTATION.
       output-error = |No valid approved version for { name }|.
       RETURN.
     ENDIF.
-    LOOP AT v-content INTO DATA(row).
+    LOOP AT v-content INTO row.
       budget = budget - 1.
       IF budget < 0 OR strlen( row-tdline ) > 4096.
         output-error = `Expansion limit exceeded`.

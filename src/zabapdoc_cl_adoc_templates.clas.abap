@@ -5,9 +5,9 @@ CLASS zabapdoc_cl_adoc_templates DEFINITION PUBLIC FINAL CREATE PUBLIC.
              version TYPE i, approved TYPE abap_bool, valid_from TYPE d, valid_to TYPE d,
              source TYPE string, parent TYPE string,
            END OF ty_template,
-           ty_catalog TYPE STANDARD TABLE OF ty_template WITH EMPTY KEY,
+           ty_catalog TYPE STANDARD TABLE OF ty_template WITH DEFAULT KEY,
            BEGIN OF ty_field, name TYPE string, content TYPE string, END OF ty_field,
-           ty_fields TYPE STANDARD TABLE OF ty_field WITH EMPTY KEY,
+           ty_fields TYPE STANDARD TABLE OF ty_field WITH DEFAULT KEY,
            BEGIN OF ty_result, content TYPE string, error TYPE string, END OF ty_result.
     "! Select the approved template valid on the date: the language before EN, then the company
     "! before a row without one, then the highest version. An initial result means no match.
@@ -35,18 +35,22 @@ ENDCLASS.
 CLASS zabapdoc_cl_adoc_templates IMPLEMENTATION.
   METHOD resolve.
     DATA best TYPE i.
-    DATA(wanted) = to_upper( language ).
-    LOOP AT catalog INTO DATA(row) WHERE id = id AND format = format AND approved = abap_true.
+    DATA wanted TYPE string.
+    DATA row LIKE LINE OF catalog.
+      DATA row_language TYPE string.
+      DATA score TYPE i.
+    wanted = to_upper( language ).
+    LOOP AT catalog INTO row WHERE id = id AND format = format AND approved = abap_true.
       IF row-valid_from > valid_on OR ( row-valid_to IS NOT INITIAL AND row-valid_to < valid_on )
           OR ( row-company IS NOT INITIAL AND row-company <> company ).
         CONTINUE.
       ENDIF.
       " a language in any case, as zabapdoc_cl_adoc_textblocks=>resolve reads it
-      DATA(row_language) = to_upper( row-language ).
+      row_language = to_upper( row-language ).
       IF row_language <> wanted AND row_language <> `EN`.
         CONTINUE.
       ENDIF.
-      DATA(score) = 1.
+      score = 1.
       IF row_language = wanted.
         score = score + 2.
       ENDIF.
@@ -62,21 +66,27 @@ CLASS zabapdoc_cl_adoc_templates IMPLEMENTATION.
 
   METHOD bind.
     FIELD-SYMBOLS <field> TYPE ty_field.
-    DATA(rest) = source.
+    DATA rest LIKE source.
+      DATA prefix TYPE string.
+      DATA tail TYPE string.
+      DATA token TYPE string.
+    rest = source.
     WHILE rest CS '{{'.
       " not SPLIT: into single fields it can drop the blanks before a {{ and at the end
-      DATA(prefix) = substring_before( val = rest sub = '{{' ).
-      DATA(tail) = substring_after( val = rest sub = '{{' ).
+      prefix = substring_before( val = rest sub = '{{' ).
+      tail = substring_after( val = rest sub = '{{' ).
       IF tail NS '}}'.
-        result = VALUE #( error = 'UNCLOSED' ).
+        CLEAR result.
+        result-error = 'UNCLOSED'.
         RETURN.
       ENDIF.
-      DATA(token) = shift_right( val = substring_before( val = tail sub = '}}' ) sub = ` ` ).
+      token = shift_right( val = substring_before( val = tail sub = '}}' ) sub = ` ` ).
       rest = substring_after( val = tail sub = '}}' ).
       UNASSIGN <field>.
-      ASSIGN fields[ name = token ] TO <field>.
+      READ TABLE fields WITH KEY name = token ASSIGNING <field>.
       IF <field> IS NOT ASSIGNED OR token IS INITIAL.
-        result = VALUE #( error = |MISSING { token }| ).
+        CLEAR result.
+        result-error = |MISSING { token }|.
         RETURN.
       ENDIF.
       result-content = result-content && prefix && <field>-content.
