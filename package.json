@@ -1,6 +1,6 @@
 {
   "name": "abap-textblocks",
-  "version": "0.1.0",
+  "version": "0.4.0",
   "description": "Reusable paragraphs in plain ABAP for text, HTML mail, PDF and Word",
   "repository": {
     "type": "git",
