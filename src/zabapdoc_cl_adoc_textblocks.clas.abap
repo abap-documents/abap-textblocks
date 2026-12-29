@@ -324,15 +324,23 @@ CLASS zabapdoc_cl_adoc_textblocks IMPLEMENTATION.
         WHEN '/:'.
           RAISE EXCEPTION TYPE zabapdoc_cx_adoc_textblocks
             EXPORTING detail = `SAPscript commands are not supported`.
-        WHEN space OR '=' OR '/=' OR '/'.
+        WHEN space OR '=' OR '/=' OR '/' OR '(' OR '/('.
+          IF line-tdformat = '(' OR line-tdformat = '/('.
+            " a raw line: nothing in it is interpreted - a mark in it ends the literal and is text itself
+            line-tdline = replace( val  = line-tdline
+                                   sub  = `<)>`
+                                   with = `<)><)><(>`
+                                   occ  = 0 ).
+            line-tdline = |<(>{ line-tdline }<)>|.
+          ENDIF.
           DATA(idx) = lines( result->paragraphs ).
           IF idx = 0.
             result->add( line-tdline ).
             CONTINUE.
           ENDIF.
           ASSIGN result->paragraphs[ idx ] TO FIELD-SYMBOL(<p>).
-          DATA(separator) = COND string( WHEN line-tdformat = '/' OR line-tdformat = '/=' THEN |\n|
-                                          WHEN line-tdformat = '=' THEN ``
+          DATA(separator) = COND string( WHEN line-tdformat(1) = '/' THEN |\n|
+                                          WHEN line-tdformat = '=' OR line-tdformat = '(' THEN ``
                                           ELSE ` ` ).
           <p>-text = <p>-text && separator && line-tdline.
         WHEN '*' OR 'AS'.

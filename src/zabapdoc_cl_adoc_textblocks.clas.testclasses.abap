@@ -2,6 +2,7 @@ CLASS ltcl_blocks DEFINITION FINAL FOR TESTING DURATION SHORT RISK LEVEL HARMLES
   PRIVATE SECTION.
     METHODS valid_version FOR TESTING.
     METHODS escape_once FOR TESTING.
+    METHODS itf_raw_lines FOR TESTING.
     METHODS itf FOR TESTING.
     METHODS itf_literal FOR TESTING.
     METHODS missing FOR TESTING.
@@ -97,6 +98,21 @@ CLASS ltcl_blocks IMPLEMENTATION.
     DATA(copy) = zabapdoc_cl_adoc_textblocks=>from_itf( block->template( ) ).
     copy->set( name = `NAME` value = `Ada` ).
     cl_abap_unit_assert=>assert_equals( act = copy->to_text( ) exp = block->to_text( ) ).
+  ENDMETHOD.
+
+  METHOD itf_raw_lines.
+    " formats ( and /(: continued like = and /=, but neither a symbol nor a mark is interpreted
+    DATA(block) = zabapdoc_cl_adoc_textblocks=>from_itf( VALUE #(
+      ( tdformat = '*' tdline = `Search for` ) ( tdformat = '/(' tdline = `a&b&c` )
+      ( tdformat = '(' tdline = ` <(>&<)>` ) ( tdformat = '(' tdline = ` &WHO& ` )
+      ( tdformat = '=' tdline = `&WHO&` ) ) ).
+    cl_abap_unit_assert=>assert_equals( act = block->placeholders( )
+                                        exp = VALUE string_table( ( `WHO` ) ) ).
+    block->set( name = `who` value = `Ada` ).
+    cl_abap_unit_assert=>assert_equals( act = block->to_text( ) exp = |Search for\na&b&c <(>&<)> &WHO& Ada| ).
+    " as the first line
+    block = zabapdoc_cl_adoc_textblocks=>from_itf( VALUE #( ( tdformat = '(' tdline = `&A&` ) ) ).
+    cl_abap_unit_assert=>assert_equals( act = block->to_text( ) exp = `&A&` ).
   ENDMETHOD.
 
   METHOD itf.

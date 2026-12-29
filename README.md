@@ -67,12 +67,15 @@ TDFORMAT and TDLINE to from_itf.
 | * / AS / P | Paragraph |
 | blank / = | Continue with a space / join directly |
 | / or /= | Line break |
+| ( or /( | As = or /=, nothing in the line is interpreted |
 | /* | Comment, omitted |
 | H1 / B / I / U / LI | Heading, bold, italic, underline, list item |
 
 This is a small ITF dialect. Map customer paragraph styles before import.
 Commands (/:) and unknown paragraph styles raise an exception. No scripts
 or includes are executed. Represent formatting with paragraph styles.
+Character formats (`<H>text</>`) and symbols with options (`&DATE(8)&`) are not interpreted and
+stay in the text as they are.
 
 What stands between `<(>` and `<)>` is literal text. The SAPscript editor stores a typed
 `&` or `<` that way: `Smith <(>&<)> Sons` reads `Smith & Sons`, and no placeholder starts there.
